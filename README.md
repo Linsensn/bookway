@@ -37,8 +37,109 @@
 * **3xxxx**: 算力/资源异常（如 `30001 LLM_SERVICE_BUSY`）
 
 详情请参考：[接口状态规范说明文档]
-## 协作规范
 
-1. **Git 提交**：遵循 `feat:`, `fix:`, `docs:`, `perf:` 前缀规范。
-2. **代码风格**：Python 遵循 PEP8，JS 遵循 ESLint 标准。
-3. **合并请求**：所有代码必须通过组长 Review 后方可合并至 `main` 分支。
+## 任务协作流 (Gitee Issue Workflow)
+
+为了确保 7 人团队高效协作，本项目严格执行 **Issue 驱动开发** 模式。禁止在没有对应 Issue 的情况下直接提交代码。
+
+### 1. 任务领取流程 (Claiming)
+
+1. **看板认领**：进入 Gitee 企业版项目的“看板”视图。
+2. **分配任务**：
+* 未指派的任务：开发者根据自身职责认领，将 Issue 的“负责人”设为自己。
+* 指定任务：由组长指派给具体成员。
+
+
+3. **状态变更**：认领后，将 Issue 状态由 `待处理 (Open)` 变更为 `进行中 (In Progress)`。
+
+### 2. 分支命名规范
+
+原则上禁止直接在 `master` 分支写代码。每个 Issue 对应一个临时分支：
+
+* **新功能**：`feat/issue-ID` (例如：`feat/12`)
+* **修复 Bug**：`fix/issue-ID` (例如：`fix/05`)
+* **文档更新**：`docs/issue-ID`
+
+### 3. 代码提交规范 (Commit Message)
+
+所有 Commit 必须关联 Issue ID，以便在 Gitee 动态中自动追踪进度。
+
+* **格式**：`类型: 简述描述 (#IssueID)`
+* **示例**：
+* `feat: 实现 YOLOv8 权重动态挂载 (#12)`
+* `fix: 修复 2C4G 环境下内存溢出的异常 (#08)`
+* `docs: 更新 README 协作规范 (#01)`
+
+
+
+### 4. 提交与合并 (Pull Request)
+
+1. **发起 PR**：开发完成后，在 Gitee 发起从 `feat/xx` 到 `master` 的 Pull Request。
+2. **指派审核**：
+* **审核人 (Reviewer)**：由组长进行代码质量把关。
+* **测试人 (Tester)**：由质控（QC）在测试环境验证通过后勾选。
+
+
+3. **合并关闭**：审核与测试通过后，PR 合并。在合并消息中输入 `close #IssueID`，系统将自动关闭该 Issue。
+
+### 5. 成员角色权责 (Roles)
+
+| 角色               | 权限   | 核心职责                                                |
+| ------------------ | ------ | ------------------------------------------------------- |
+| **组长 (Leader)**  | 管理员 | 架构设计、Issue 分配、代码 Final Review、生产环境部署。 |
+| **开发 (Dev)**     | 开发者 | 领取 Issue、按规范编写代码及注释、发起 PR。             |
+| **质控 (QC)**      | 报告者 | 发现并提交 `Bug` 类型 Issue、对 PR 进行功能验收测试。   |
+| **经理 (Manager)** | 观察者 | 通过看板查看 Issue 完成百分比，把控项目总体周期。       |
+
+## 开发规范与环境自动化
+
+为了保证“书途 (Bookway)”项目的代码专业性及后续**软件著作权**申请的合规性，全体成员（包含开发与质控）必须配置 VS Code 代码片段模板。
+
+### 1. 配置 VS Code User Snippets
+
+请按照以下步骤配置 Python 注释模板：
+
+1. 在 VS Code 中按下 `Ctrl+Shift+P` (macOS: `Cmd+Shift+P`)。
+2. 搜索并选择 **“代码片段：配置代码片段 (Configure Snippets)”**。
+3. 在搜索框输入 `python` 并打开 `python.json`。
+4. 将以下 JSON 配置粘贴到大括号 `{}` 内：
+
+```json
+{
+  "File Header": {
+		"prefix": "header",
+		"body": [
+			"\"\"\"",
+			"@Project : Bookway (书途 - 智能图书馆寻书系统)",
+			"@File    : ${TM_FILENAME}",
+			"@Author  : ${1:YourName}",
+			"@Date    : ${CURRENT_YEAR}-${CURRENT_MONTH}-${CURRENT_DAY}",
+			"@Desc    : ${2:在此处输入模块功能描述}",
+			"\"\"\"",
+			"$0"
+		],
+		"description": "生成软著规范的文件头注释"
+	},
+	"Function Docstring": {
+		"prefix": "fdoc",
+		"body": [
+			"\"\"\"",
+			"${1:简述函数功能}",
+			"",
+			"Args:",
+			"    ${2:param1} (${3:type}): ${4:description}",
+			"",
+			"Returns:",
+			"    ${5:type}: ${6:description}",
+			"\"\"\""
+		],
+		"description": "生成函数级文档注释"
+	}
+}
+
+```
+
+### 2. 使用说明
+
+* **文件头注释**：新建 `.py` 文件后，在首行输入 `header` 并按 `Tab` 键，系统将自动填充文件名和当前日期。请务必填写 `Author` 与 `Desc`。
+* **函数注释**：在定义函数后，输入 `fdoc` 并按 `Tab` 键，按提示填写参数与返回值说明。
