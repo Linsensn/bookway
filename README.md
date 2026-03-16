@@ -1,39 +1,44 @@
-# 书途
+# Bookway (书途) - AR 智能图书导引系统
 
-#### 介绍
-{**以下是 Gitee 平台说明，您可以替换此简介**
-Gitee 是 OSCHINA 推出的基于 Git 的代码托管平台（同时支持 SVN）。专为开发者提供稳定、高效、安全的云端软件开发协作平台
-无论是个人、团队、或是企业，都能够用 Gitee 实现代码托管、项目管理、协作开发。企业项目请看 [https://gitee.com/enterprises](https://gitee.com/enterprises)}
+**书途 (Bookway)** 是一款基于 **WebAR** 技术的图书馆视觉定位与导引辅助系统。它抛弃了传统的物理坐标数据库，通过实时计算机视觉技术（YOLOv8 + PaddleOCR）与大模型（混元 1.8B）语义对齐，在移动端浏览器实现“所见即所得”的 3D 导航体验。
 
-#### 软件架构
-软件架构说明
+## 核心特性
 
+* **零安装成本**：基于 WebAR 架构，Android 用户无需下载 App，扫码即用。
+* **实时视觉定位**：采用 YOLOv8-Nano 毫秒级锁定书脊，配合位姿平滑算法，解决 AR 箭头抖动问题。
+* **三级检索机制**：SQL 精确匹配 + Levenshtein 模糊纠错 + 混元大模型语义确认，确保极高找书成功率。
+* **2C4G 环境优化**：针对资源受限服务器，实施容器化部署、模型预加载及 Redis 指纹拦截策略。
 
-#### 安装教程
+## 技术栈
 
-1.  xxxx
-2.  xxxx
-3.  xxxx
+* **前端**：HTML5, JavaScript, AR.js, A-Frame, Canvas
+* **后端**：FastAPI, Redis, MySQL
+* **算法引擎**：ONNX Runtime (YOLOv8, PaddleOCR v4 Mobile)
+* **大模型**：混元 1.8B 
+* **基础设施**：Docker, Nginx
 
-#### 使用说明
+## 项目结构
 
-1.  xxxx
-2.  xxxx
-3.  xxxx
+```text
+├── frontend/                # 前端 AR 与 UI 交互逻辑
+├── backend/                 # FastAPI 业务逻辑与三级检索
+├── algorithm/               # 视觉推理封装 (YOLO/OCR)
+│   └── weights/             # 模型权重 (ONNX 格式)
+├── deploy/                  # Docker 与 Nginx 部署配置
+└── docs/                    # 概要/详细设计说明书及 API 规范
+```
 
-#### 参与贡献
+## 接口规范
 
-1.  Fork 本仓库
-2.  新建 Feat_xxx 分支
-3.  提交代码
-4.  新建 Pull Request
+本项目采用统一的 JSON 报文格式：
 
+* **200**: 成功
+* **1xxxx**: 业务逻辑异常（如 `10001 FRONT_QUALITY_LOW`）
+* **3xxxx**: 算力/资源异常（如 `30001 LLM_SERVICE_BUSY`）
 
-#### 特技
+详情请参考：[接口状态规范说明文档]
+## 协作规范
 
-1.  使用 Readme\_XXX.md 来支持不同的语言，例如 Readme\_en.md, Readme\_zh.md
-2.  Gitee 官方博客 [blog.gitee.com](https://blog.gitee.com)
-3.  你可以 [https://gitee.com/explore](https://gitee.com/explore) 这个地址来了解 Gitee 上的优秀开源项目
-4.  [GVP](https://gitee.com/gvp) 全称是 Gitee 最有价值开源项目，是综合评定出的优秀开源项目
-5.  Gitee 官方提供的使用手册 [https://gitee.com/help](https://gitee.com/help)
-6.  Gitee 封面人物是一档用来展示 Gitee 会员风采的栏目 [https://gitee.com/gitee-stars/](https://gitee.com/gitee-stars/)
+1. **Git 提交**：遵循 `feat:`, `fix:`, `docs:`, `perf:` 前缀规范。
+2. **代码风格**：Python 遵循 PEP8，JS 遵循 ESLint 标准。
+3. **合并请求**：所有代码必须通过组长 Review 后方可合并至 `main` 分支。
