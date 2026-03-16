@@ -1,0 +1,70 @@
+version: '3.8'
+
+services:
+  # 1. 流量入口：Nginx (负责前端托管、SSL 卸载、反向代理)
+  nginx:
+    image: nginx:alpine
+    container_name: bookway-nginx
+    ports:
+      - "80:80"
+      - "443:443"
+    volumes:
+      - ./frontend:/usr/share/nginx/html:ro             # 挂载前端静态资源
+      - ./deploy/nginx.conf:/etc/nginx/conf.d/default.conf:ro # 挂载 Nginx 配置
+      - ./deploy/certs:/etc/nginx/certs:ro             # 挂载 SSL 证书
+    networks:
+      - bookway-net
+    depends_on:
+      - backend
+
+  # 2. 业务与算法：FastAPI (集成 ONNX 推理 + 逻辑处理)
+  backend:
+    build:
+      context: .
+      dockerfile: ./deploy/Dockerfile
+    container_name: bookway-backend
+    restart: always
+    environment:
+      - REDIS_HOST=redis
+      - MYSQL_HOST=mysql
+      - MODEL_PATH=/app/algorithm/weights
+    volumes:
+      - ./backend:/app
+      - ./algorithm/weights:/app/algorithm/weights:ro  # 只读挂载权重文件
+    networks:
+      - bookway-net
+    deploy:
+      resources:
+        limits:
+          cpus: '1.2'        # 限制 CPU 使用率，留出余量给系统
+          memory: 2048M      # 核心算力内存锁定在 2GB
+    depends_on:
+      - redis
+      - mysql
+
+  # 3. 缓存层：Redis (图像指纹与高频结果)
+  redis:
+    image: redis:alpine
+    container_name: bookway-redis
+    command: redis-server --maxmemory 512mb --maxmemory-policy allkeys-lru
+    networks:
+      - bookway-net
+
+  # 4. 存储层：MySQL (馆藏书籍索引)
+  mysql:
+    image: mysql:8.0
+    container_name: bookway-mysql
+    environment:
+      MYSQL_ROOT_PASSWORD: your_strong_password
+      MYSQL_DATABASE: bookway_db
+    volumes:
+      - mysql_data:/var/lib/mysql
+    networks:
+      - bookway-net
+
+networks:
+  bookway-net:
+    driver: bridge
+
+volumes:
+  mysql_data:
