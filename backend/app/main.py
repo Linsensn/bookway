@@ -1,3 +1,5 @@
+
+
 import time
 from fastapi import FastAPI, Response, status
 
@@ -12,9 +14,8 @@ MODEL_STATUS = {
 
 @app.get("/health", tags=["Infrastructure"])
 async def health_check(response: Response):
-    """
-    深度健康检查：不仅检查服务是否存活，还检查核心模型是否加载完成
-    """
+
+    
     is_ready = all(MODEL_STATUS.values())
     
     health_data = {

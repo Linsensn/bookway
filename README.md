@@ -36,7 +36,7 @@
 * **1xxxx**: 业务逻辑异常（如 `10001 FRONT_QUALITY_LOW`）
 * **3xxxx**: 算力/资源异常（如 `30001 LLM_SERVICE_BUSY`）
 
-详情请参考：[接口状态规范说明文档]
+详情请参考：[详细接口规范说明文档](./详细接口规范说明文档.md)
 
 ## 任务协作流 (Gitee Issue Workflow)
 
@@ -110,30 +110,36 @@
 		"prefix": "header",
 		"body": [
 			"\"\"\"",
-			"@Project : Bookway (书途 - 智能图书馆寻书系统)",
-			"@File    : ${TM_FILENAME}",
-			"@Author  : ${1:YourName}",
-			"@Date    : ${CURRENT_YEAR}-${CURRENT_MONTH}-${CURRENT_DAY}",
+			"Copyright (C) ${CURRENT_YEAR} 书途视界 All Rights Reserved.",
+			"",
+			"@Project : 书途 (Bookway)",
+			"@File    : ${RELATIVE_FILEPATH}",
+			"@Author  : ${1:刘欣然}",
+			"@Date    : ${CURRENT_YEAR}-${CURRENT_MONTH}-${CURRENT_DAY} ${CURRENT_HOUR}:${CURRENT_MINUTE}:${CURRENT_SECOND}",
 			"@Desc    : ${2:在此处输入模块功能描述}",
 			"\"\"\"",
 			"$0"
 		],
-		"description": "生成软著规范的文件头注释"
+		"description": "生成带有版权声明和相对路径的软著规范文件头"
 	},
 	"Function Docstring": {
 		"prefix": "fdoc",
 		"body": [
 			"\"\"\"",
-			"${1:简述函数功能}",
+			"${1:简述函数核心业务逻辑}",
 			"",
 			"Args:",
-			"    ${2:param1} (${3:type}): ${4:description}",
+			"    ${2:param1} (${3:type}): ${4:参数描述及业务约束}",
 			"",
 			"Returns:",
-			"    ${5:type}: ${6:description}",
-			"\"\"\""
+			"    ${5:type}: ${6:返回数据结构或业务含义}",
+			"",
+			"Raises:",
+			"    ${7:CustomAPIException}: ${8:当触发特定状态码(如 30001)时抛出}",
+			"\"\"\"",
+			"$0"
 		],
-		"description": "生成函数级文档注释"
+		"description": "生成包含异常抛出说明的函数级文档注释"
 	}
 }
 

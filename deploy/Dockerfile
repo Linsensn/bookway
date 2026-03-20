@@ -1,4 +1,4 @@
-# --- 第一阶段：构建阶段 (Builder) ---
+
 # 使用官方 slim 镜像，兼顾体积和环境完整性
 FROM python:3.9-slim AS builder
 
