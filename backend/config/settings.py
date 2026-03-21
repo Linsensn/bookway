@@ -1,0 +1,70 @@
+r"""
+Copyright (C) 2026 书途视界 All Rights Reserved.
+
+@Project : 书途 (Bookway)
+@File    : backend\config\settings.py
+@Author  : 刘欣然
+@Date    : 2026-03-21 21:06:10
+@Desc    : 全局配置管理模块，基于 pydantic-settings 实现环境变量的强类型映射与校验。
+"""
+
+from pydantic_settings import BaseSettings, SettingsConfigDict
+from pydantic import computed_field
+
+class Settings(BaseSettings):
+    """
+    全局配置类，默认从 .env 文件读取环境变量，未找到则使用下方定义的默认值
+    
+    Attributes:
+        ENVIRONMENT (str): 运行环境，默认为 "development"。
+        DEBUG (bool): 调试模式开关，默认为 True。
+        DB_HOST (str): 数据库主机地址，默认为 "127.0.0.1"。
+        DB_PORT (int): 数据库端口号，默认为 3306。
+        DB_USER (str): 数据库用户名，默认为 "root"。
+        DB_PASSWORD (str): 数据库密码，默认为 ""。
+        DB_NAME (str): 数据库名称，默认为 "bookway_dev"。
+        HUNYUAN_SECRET_ID (str): 腾讯云大模型 API 密钥 ID，默认为 ""，强制要求在环境中配置。
+        HUNYUAN_SECRET_KEY (str): 腾讯云大模型 API 密钥 Key，默认为 ""，强制要求在环境中配置。
+        DATABASE_URL (str): 通过计算字段动态生成的数据库连接 URL，符合 SQLAlchemy 的规范。
+    """
+    
+    # 运行环境控制
+    ENVIRONMENT: str = "development"
+    DEBUG: bool = True
+    
+    # 数据库连接参数
+    DB_HOST: str = "127.0.0.1"
+    DB_PORT: int = 3306
+    DB_USER: str = "root"
+    DB_PASSWORD: str = ""
+    DB_NAME: str = "bookway_dev"
+    
+    # 腾讯云大模型 API 密钥 (留空，强制要求在环境中配置)
+    HUNYUAN_SECRET_ID: str = ""
+    HUNYUAN_SECRET_KEY: str = ""
+
+    @computed_field
+    @property
+    def DATABASE_URL(self) -> str:
+        """
+        动态拼接 SQLAlchemy 数据库连接字符串。
+        避免在 .env 中维护长串 URL，降低拼写出错概率。
+        
+        Args:
+            无输入参数，由 pydantic 在实例化时自动调用。
+        
+        Returns:
+            str: 格式化后的数据库连接 URL，符合 SQLAlchemy 的规范。
+        """
+
+        return f"mysql+pymysql://{self.DB_USER}:{self.DB_PASSWORD}@{self.DB_HOST}:{self.DB_PORT}/{self.DB_NAME}?charset=utf8mb4"
+
+    # 指定读取的配置文件
+    model_config = SettingsConfigDict(
+        env_file=".env", 
+        env_file_encoding="utf-8", 
+        extra="ignore"  # 忽略 .env 中存在但类中未定义的额外变量
+    )
+
+# 实例化并暴露给全局使用
+settings = Settings()

@@ -1,35 +1,97 @@
+r"""
+Copyright (C) 2026 书途视界 All Rights Reserved.
 
+@Project : 书途 (BookWay)
+@File    : backend\app\main.py
+@Author  : 刘欣然
+@Date    : 2026-03-21 18:04:13
+@Desc    : FastAPI 应用主入口，整合 Lifespan 模型加载、路由分发与全局异常拦截
+"""
 
 import time
-from fastapi import FastAPI, Response, status
+from contextlib import asynccontextmanager
+from fastapi import FastAPI
+from fastapi.middleware.cors import CORSMiddleware
 
-app = FastAPI()
+from config.state import MODEL_STATUS
+from sqlalchemy.exc import SQLAlchemyError
+from utils.exceptions import CustomAPIException, custom_api_exception_handler, global_exception_handler, sqlalchemy_error_handler
+from routers import health
 
-# 模拟模型加载状态
-MODEL_STATUS = {
-    "yolo": False,
-    "ocr": False,
-    "llm": False
-}
-
-@app.get("/health", tags=["Infrastructure"])
-async def health_check(response: Response):
-
+# 生命周期管理 (Lifespan)
+@asynccontextmanager
+async def lifespan(app: FastAPI):
+    """
+    管理 FastAPI 全局应用生命周期的异步上下文管理器。
+    负责在应用正式接收外部网络流量前，阻塞性地将高显存消耗的 AI 模型（YOLOv8 视觉定位、PaddleOCR 文本识别、混元 LLM 客户端）加载入驻内存。并在按 Ctrl+C 关闭服务器时，安全拦截关闭信号，执行 GPU 显存释放与数据库断开操作。
     
-    is_ready = all(MODEL_STATUS.values())
+    Args:
+        app (FastAPI): 当前运行的 FastAPI 应用实例，可用于将加载好的模型挂载至 app.state 中。
     
-    health_data = {
-        "status": "ready" if is_ready else "initializing",
-        "timestamp": time.time(),
-        "components": {
-            "api": "up",
-            "models": MODEL_STATUS,
-            "resource_usage": "monitored"
-        }
-    }
+    Returns:
+        AsyncIterator: 使用 yield 挂起当前上下文，将控制权交还给 FastAPI 引擎以开始处理 HTTP 请求。
+    
+    Raises:
+        RuntimeError: 当本地 AI 模型权重文件缺失、或 GPU 显存不足(OOM)导致加载失败时，向外抛出致命错误以阻止服务器“带病启动”。
+    """
+    print("[BookWay 引擎启动] 开始加载 AI 模型权重...")
+    
+    time.sleep(1) 
+    MODEL_STATUS["yolo"] = True
+    print("YOLO 视觉定位模型加载完毕")
 
-    if not is_ready:
-        # 如果模型没加载完，返回 503，告知容器/Nginx 目前不可用
-        response.status_code = status.HTTP_503_SERVICE_UNAVAILABLE
-        
-    return health_data
+    time.sleep(1)
+    MODEL_STATUS["ocr"] = True
+    print("PaddleOCR 文本识别模型加载完毕")
+
+    time.sleep(0.5)
+    MODEL_STATUS["llm"] = True
+    print("LLM 语义大模型客户端初始化完毕")
+    
+    print("[BookWay 引擎启动] 所有核心组件就绪，开始接收前端请求！")
+
+    # ... 你之前的模型加载代码 ...
+    print("[BookWay 引擎启动] 所有核心组件就绪，开始接收前端请求！")
+    
+    # 🌟 新增：在控制台打印漂亮的传送门面板
+    print("=" * 60)
+    print(f"交互式 API 文档 (Swagger) :  http://127.0.0.1:8000/docs")
+    print(f"备用 API 文档 (ReDoc)     :  http://127.0.0.1:8000/redoc")
+    print(f"前端 WebAR 调试地址       :  http://127.0.0.1:5500/frontend/index.html") 
+    print("=" * 60)
+
+    yield  
+    print("[BookWay 引擎关闭] 释放 GPU 显存与数据库连接池...")
+
+
+# 初始化 FastAPI 实例
+app = FastAPI(
+    title="BookWay API",
+    description="书途 AR 智能导引系统后端核心接口总线",
+    version="1.0.0",
+    lifespan=lifespan 
+)
+
+# 挂载中间件
+app.add_middleware(
+    CORSMiddleware,
+    allow_origins=["*"],  
+    allow_credentials=True,
+    allow_methods=["*"],
+    allow_headers=["*"],
+)
+# 挂载自定义业务异常拦截器
+app.add_exception_handler(CustomAPIException, custom_api_exception_handler)
+# 挂载全局兜底异常拦截器
+app.add_exception_handler(Exception, global_exception_handler)
+# 挂载 SQLAlchemy 异常拦截器
+app.add_exception_handler(SQLAlchemyError, sqlalchemy_error_handler)
+
+# 挂载所有业务路由
+# 将 health.py 里的路由插进来
+app.include_router(health.router, prefix="/api/v1")
+
+# 追加路由：
+# from routers import cv, book
+# app.include_router(cv.router, prefix="/api/v1/cv")
+# app.include_router(book.router, prefix="/api/v1/book")

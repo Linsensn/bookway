@@ -1,0 +1,46 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<!--
+Copyright (C) 2026 书途视界 All Rights Reserved.
+
+@Project : 书途 (Bookway)
+@File    : frontend\index.html
+@Author  : 刘欣然
+@Date    : 2026-03-22 02:02:04
+@Desc    : 前端系统入口，用于验证后端 API 连通性及基础环境探活
+-->
+
+<head>
+    <meta charset="UTF-8">
+    <title>书途 (BookWay)</title>
+</head>
+
+<body>
+    <!--
+    @Section : 基础连通性测试区域
+    @Usage   : 提供 UI 交互按钮及响应结果展示容器
+    @Notes   : 对应后端 /api/v1/health 接口
+    -->
+    
+    <button id="btn-health">测试系统连接</button>
+    <div id="result-box"></div>
+
+    <script type="module">
+        import { http } from './js/request.js';
+
+        document.getElementById('btn-health').addEventListener('click', async () => {
+            alert("点到了")
+            try {
+                const data = await http.get('/health');
+
+                document.getElementById('result-box').innerText =
+                    `连接成功！系统版本: ${data.version}`;
+
+            } catch (error) {
+                console.log("请求被拦截了，原因：", error);
+            }
+        });
+    </script>
+</body>
+
+</html>

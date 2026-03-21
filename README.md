@@ -12,20 +12,29 @@
 ## 技术栈
 
 * **前端**：HTML5, JavaScript, AR.js, A-Frame, Canvas
-* **后端**：FastAPI, Redis, MySQL
+* **后端**：FastAPI, Redis, MySQL, SQLAlchemy
 * **算法引擎**：ONNX Runtime (YOLOv8, PaddleOCR v4 Mobile)
 * **大模型**：混元 1.8B 
 * **基础设施**：Docker, Nginx
 
 ## 项目结构
 
+本项目后端采用标准的企业级分层架构（Layered Architecture），旨在实现高内聚、低耦合的代码组织形式。通过将路由分发、业务逻辑、数据访问严格隔离，保障了系统的可扩展性与团队协作的规范性。
+
 ```text
-├── frontend/                # 前端 AR 与 UI 交互逻辑
-├── backend/                 # FastAPI 业务逻辑与三级检索
-├── algorithm/               # 视觉推理封装 (YOLO/OCR)
-│   └── weights/             # 模型权重 (ONNX 格式)
-├── deploy/                  # Docker 与 Nginx 部署配置
-└── docs/                    # 概要/详细设计说明书及 API 规范
+BookWay/
+├── algorithm/            # 算法模型层：集中管理 YOLO 定位、PaddleOCR 识别等深度学习模型的权重文件及核心推理脚本。
+├── deploy/               # 运维部署层：存放 Dockerfile、Nginx 配置及 HTTPS 证书等容器化与云端部署所需文件。
+├── frontend/             # 前端表现层：存放构建的 WebAR 交互系统源码，与后端环境完全解耦。
+└── backend/              # 后端服务层：基于 FastAPI 框架构建的核心接口服务。
+    ├── app/
+    │   └── main.py       # 应用主入口：作为全局枢纽，仅负责生命周期管理（模型加载/显存释放）、中间件挂载及全局异常拦截，严禁耦合具体业务逻辑。
+    ├── routers/          # 路由控制层：负责定义 HTTP API 端点，接收前端请求并进行路由分发，将任务交由底层业务模块处理。
+    ├── crud/             # 数据访问层：全称 Create, Read, Update, Delete。封装所有与 MySQL 数据库交互的底层操作，隔离数据持久化逻辑。
+    ├── models/           # 数据模型层：基于 SQLAlchemy 定义的 ORM 实体数据类，作为单一数据源映射并生成底层数据库表结构。
+    ├── schemas/          # 数据契约层：基于 Pydantic 定义的数据模型。负责前端入参的合法性校验（如类型、范围验证）及响应数据的序列化规范。
+    ├── config/           # 全局配置中心：集中管理环境变量、数据库连接池配置、模型 API 密钥及全局状态（State）。
+    └── utils/            # 通用工具层：存放跨模块复用的公共方法，例如依赖注入函数、时间格式化工具等。
 ```
 
 ## 接口规范
@@ -107,44 +116,116 @@
 ```json
 {
   "File Header": {
-		"prefix": "header",
-		"body": [
-			"\"\"\"",
-			"Copyright (C) ${CURRENT_YEAR} 书途视界 All Rights Reserved.",
-			"",
-			"@Project : 书途 (Bookway)",
-			"@File    : ${RELATIVE_FILEPATH}",
-			"@Author  : ${1:刘欣然}",
-			"@Date    : ${CURRENT_YEAR}-${CURRENT_MONTH}-${CURRENT_DAY} ${CURRENT_HOUR}:${CURRENT_MINUTE}:${CURRENT_SECOND}",
-			"@Desc    : ${2:在此处输入模块功能描述}",
-			"\"\"\"",
-			"$0"
-		],
-		"description": "生成带有版权声明和相对路径的软著规范文件头"
-	},
-	"Function Docstring": {
-		"prefix": "fdoc",
-		"body": [
-			"\"\"\"",
-			"${1:简述函数核心业务逻辑}",
-			"",
-			"Args:",
-			"    ${2:param1} (${3:type}): ${4:参数描述及业务约束}",
-			"",
-			"Returns:",
-			"    ${5:type}: ${6:返回数据结构或业务含义}",
-			"",
-			"Raises:",
-			"    ${7:CustomAPIException}: ${8:当触发特定状态码(如 30001)时抛出}",
-			"\"\"\"",
-			"$0"
-		],
-		"description": "生成包含异常抛出说明的函数级文档注释"
-	}
+      "prefix": "header",
+      "body": [
+         "r\"\"\"",
+         "Copyright (C) ${CURRENT_YEAR} 书途视界 All Rights Reserved.",
+         "",
+         "@Project : 书途 (Bookway)",
+         "@File    : ${RELATIVE_FILEPATH}",
+         "@Author  : ${1:刘欣然}",
+         "@Date    : ${CURRENT_YEAR}-${CURRENT_MONTH}-${CURRENT_DATE} ${CURRENT_HOUR}:${CURRENT_MINUTE}:${CURRENT_SECOND}",
+         "@Desc    : ${2:在此处输入模块功能描述}",
+         "\"\"\"",
+         "$0"
+      ],
+      "description": "生成带有版权声明的软著规范文件头"
+   },
+   "Function Docstring": {
+      "prefix": "fdoc",
+      "body": [
+         "\"\"\"",
+         "${1:简述函数核心业务逻辑}",
+         "",
+         "Args:",
+         "    ${2:param1} (${3:type}): ${4:参数描述及业务约束}",
+         "",
+         "Returns:",
+         "    ${5:type}: ${6:返回数据结构或业务含义}",
+         "",
+         "Raises:",
+         "    ${7:CustomAPIException}: ${8:当触发特定状态码(如 30001)时抛出}",
+         "\"\"\"",
+         "$0"
+      ],
+      "description": "生成包含异常抛出说明的函数级文档注释"
+   }
 }
 
 ```
+5. 在搜索框输入 `java` 并打开 `JavaScript.json`。
+6. 将以下 JSON 配置粘贴到大括号 `{}` 内：
+```JavaScript
 
+{
+    "Java File Header": {
+        "prefix": "header",
+        "body": [
+            "/**",
+            " * Copyright (C) ${CURRENT_YEAR} 书途视界 All Rights Reserved.",
+            " *",
+            " * @Project : 书途 (Bookway)",
+            " * @File    : ${RELATIVE_FILEPATH}",
+            " * @Author  : ${1:刘欣然}",
+            " * @Date    : ${CURRENT_YEAR}-${CURRENT_MONTH}-${CURRENT_DATE} ${CURRENT_HOUR}:${CURRENT_MINUTE}:${CURRENT_SECOND}",
+            " * @Desc    : ${2:在此处输入模块功能描述}",
+            " */",
+            "$0"
+        ],
+        "description": "生成带有版权声明的 Java 软著规范文件头"
+    },
+    "Java Function Docstring": {
+        "prefix": "fdoc",
+        "body": [
+            "/**",
+            " * ${1:简述方法核心业务逻辑}",
+            " *",
+            " * @param ${2:paramName} ${3:参数描述及业务约束}",
+            " * @return ${4:返回数据结构或业务含义}",
+            " * @throws ${5:CustomException} ${6:当触发特定状态码时抛出}",
+            " */",
+            "$0"
+        ],
+        "description": "生成标准的 Javadoc 方法注释"
+    }
+}
+```
+7. 在搜索框输入 `css` 并打开 `css.json`。
+8. 将以下 JSON 配置粘贴到大括号 `{}` 内：
+```css
+{
+   "CSS File Header": {
+       "prefix": "header",
+        "body": [
+            "/*",
+            " * Copyright (C) ${CURRENT_YEAR} 书途视界 All Rights Reserved.",
+            " *",
+            " * @Project : 书途 (Bookway)",
+            " * @File    : ${RELATIVE_FILEPATH}",
+            " * @Author  : ${1:刘欣然}",
+            " * @Date    : ${CURRENT_YEAR}-${CURRENT_MONTH}-${CURRENT_DATE} ${CURRENT_HOUR}:${CURRENT_MINUTE}:${CURRENT_SECOND}",
+            " * @Desc    : ${2:在此处输入样式表功能描述}",
+            " */",
+            "$0"
+        ],
+        "description": "生成带有版权声明的 CSS 软著规范文件头"
+    },
+    "CSS Section Comment": {
+        "prefix": "fdoc",
+        "body": [
+            "/* ",
+            " * @Section : ${1:模块名称 (例如：AR悬浮窗样式)}",
+            " * @Desc    : ${2:简述该区域的样式作用范围}",
+            " */",
+            "$0"
+        ],
+        "description": "生成标准的 CSS 样式区块隔离注释"
+   }
+}
+```
+```html
+
+```
 ### 2. 使用说明
 
 * **文件头注释**：新建 `.py` 文件后，在首行输入 `header` 并按 `Tab` 键，系统将自动填充文件名和当前日期。请务必填写 `Author` 与 `Desc`。
