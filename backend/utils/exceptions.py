@@ -54,6 +54,25 @@ class ErrorCode(int, Enum):
     ALGORITHM_TIMEOUT_2 = 30005
     SYS_RES_EXHAUSTED = 30006
 
+ERROR_MESSAGES = {
+    ErrorCode.FRONT_QUALITY_LOW: "请补光或保持镜头稳定",
+    ErrorCode.YOLO_CONF_TOO_LOW: "请靠近书脊拍摄",
+    ErrorCode.WEAK_FEATURE_WARN: "正在努力识别，请保持稳定",
+    ErrorCode.OCR_TEXT_EMPTY: "未提取到有效文字",
+    ErrorCode.BOOK_NOT_FOUND: "未找到目标书籍，请更换区域",
+    
+    ErrorCode.PARAM_INVALID: "传参格式错误",
+    ErrorCode.PAYLOAD_TOO_LARGE: "上传图像体积过大",
+    ErrorCode.METHOD_NOT_ALLOW: "请求方法不支持",
+    
+    ErrorCode.LLM_RECOMMEND_BUSY: "推荐服务暂不可用",
+    ErrorCode.LLM_VALIDATION_FAILED: "大模型语义校验失效",
+    ErrorCode.CONCURRENCY_LIMIT: "当前请求人数较多，请稍候",
+    ErrorCode.ALGORITHM_TIMEOUT_1: "识别超时，正在发起重试",
+    ErrorCode.ALGORITHM_TIMEOUT_2: "识别困难，尝试降级识别",
+    ErrorCode.SYS_RES_EXHAUSTED: "服务器正忙，请稍后重试"
+}
+
 # 自定义业务异常类
 class CustomAPIException(Exception):
     """
@@ -65,9 +84,14 @@ class CustomAPIException(Exception):
         message (str): 面向前端用户的脱敏提示信息。
         data (Any): 附加的业务数据，默认为空字典。
     """
-    def __init__(self, code: int, message: str, data: any = None):
-        self.code = code
-        self.message = message
+    def __init__(self, code: ErrorCode, message: str = None, data: any = None):
+        # 兼容处理：获取枚举的实际整数值
+        self.code = code.value if isinstance(code, Enum) else code
+        
+        # 如果没有手动传入 message，就去 ERROR_MESSAGES 字典里查
+        # 如果连字典里都没配置，就给一个兜底的 "未知业务错误"
+        self.message = message or ERROR_MESSAGES.get(code, "未知业务错误")
+        
         self.data = data if data is not None else {}
 
 #  拦截器集合

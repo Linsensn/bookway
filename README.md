@@ -45,13 +45,19 @@ BookWay/
 * **1xxxx**: 业务逻辑异常（如 `10001 FRONT_QUALITY_LOW`）
 * **3xxxx**: 算力/资源异常（如 `30001 LLM_SERVICE_BUSY`）
 
-详情请参考：[详细接口规范说明文档](./详细接口规范说明文档.md)
+## 核心文档指引
 
-## 任务协作流 (Gitee Issue Workflow)
+为了确保团队 7 人开发步调一致，请在开始编写代码前深度阅读以下工程规范文档：
+
+* **[接口与状态码规范](./docs/API_INTERFACE_SPEC.md)**：定义了 `1xxxx` (视觉异常) 到 `3xxxx` (算力熔断) 的完整业务逻辑，前后端对接以此为唯一准则。
+* **[前端响应式规范](./docs/前端响应式与AR视口适配规范.md)**：针对移动端 WebAR 的视口保护、刘海屏适配及相机防畸变处理的硬性要求。
+* **[数据库开发指南](./docs/DB_MIGRATION_GUIDE.md)**：详细说明了 Code-First 开发流程，严禁手动通过 SQL 修改表结构，必须统一使用 Alembic 迁移。
+
+## 任务协作流
 
 为了确保 7 人团队高效协作，本项目严格执行 **Issue 驱动开发** 模式。禁止在没有对应 Issue 的情况下直接提交代码。
 
-### 1. 任务领取流程 (Claiming)
+### 1. 任务领取流程
 
 1. **看板认领**：进入 Gitee 企业版项目的“看板”视图。
 2. **分配任务**：
@@ -69,7 +75,7 @@ BookWay/
 * **修复 Bug**：`fix/issue-ID` (例如：`fix/05`)
 * **文档更新**：`docs/issue-ID`
 
-### 3. 代码提交规范 (Commit Message)
+### 3. 代码提交规范
 
 所有 Commit 必须关联 Issue ID，以便在 Gitee 动态中自动追踪进度。
 
@@ -81,7 +87,7 @@ BookWay/
 
 
 
-### 4. 提交与合并 (Pull Request)
+### 4. 提交与合并
 
 1. **发起 PR**：开发完成后，在 Gitee 发起从 `feat/xx` 到 `master` 的 Pull Request。
 2. **指派审核**：
@@ -91,7 +97,7 @@ BookWay/
 
 3. **合并关闭**：审核与测试通过后，PR 合并。在合并消息中输入 `close #IssueID`，系统将自动关闭该 Issue。
 
-### 5. 成员角色权责 (Roles)
+### 5. 成员角色权责
 
 | 角色               | 权限   | 核心职责                                                |
 | ------------------ | ------ | ------------------------------------------------------- |
@@ -223,8 +229,39 @@ BookWay/
    }
 }
 ```
+9. 在搜索框输入 `html` 并打开 `html.json`。
+10. 将以下 JSON 配置粘贴到大括号 `{}` 内：
 ```html
-
+{
+    "HTML File Header": {
+        "prefix": "header",
+        "body": [
+            "<!--",
+            "Copyright (C) ${CURRENT_YEAR} 书途视界 All Rights Reserved.",
+            "",
+            "@Project : 书途 (Bookway)",
+            "@File    : ${RELATIVE_FILEPATH}",
+            "@Author  : ${1:刘欣然}",
+            "@Date    : ${CURRENT_YEAR}-${CURRENT_MONTH}-${CURRENT_DATE} ${CURRENT_HOUR}:${CURRENT_MINUTE}:${CURRENT_SECOND}",
+            "@Desc    : ${2:在此处输入模块功能描述}",
+            "-->",
+            "$0"
+        ],
+        "description": "生成带有版权声明的 HTML 软著规范文件头"
+    },
+    "HTML Section Comment": {
+        "prefix": "fdoc",
+        "body": [
+            "<!--",
+            "@Section : ${1:区块名称}",
+            "@Usage   : ${2:用途描述}",
+            "@Notes   : ${3:备注说明}",
+            "-->",
+            "$0"
+        ],
+        "description": "生成标准的 HTML 页面区块隔离注释"
+    }
+}
 ```
 ### 2. 使用说明
 
