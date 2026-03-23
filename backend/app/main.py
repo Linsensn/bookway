@@ -34,6 +34,7 @@ async def lifespan(app: FastAPI):
     Raises:
         RuntimeError: 当本地 AI 模型权重文件缺失、或 GPU 显存不足(OOM)导致加载失败时，向外抛出致命错误以阻止服务器“带病启动”。
     """
+
     print("[BookWay 引擎启动] 开始加载 AI 模型权重...")
     
     time.sleep(1) 
