@@ -26,12 +26,12 @@ Copyright (C) 2026 书途视界 All Rights Reserved.
     <div id="result-box"></div>
 
     <script type="module">
-        import { http } from './js/request.js';
+        import { request } from './js/request.js';
 
         document.getElementById('btn-health').addEventListener('click', async () => {
             alert("点到了")
             try {
-                const data = await http.get('/health');
+                const data = await request.get('/health');
 
                 document.getElementById('result-box').innerText =
                     `连接成功！系统版本: ${data.version}`;
