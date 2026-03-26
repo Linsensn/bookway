@@ -1,7 +1,7 @@
 /**
  * Copyright (C) 2026 书途视界 All Rights Reserved.
  *
- * @Project : 书途 (Bookway)
+ * @Project : 书途 (BookWay)
  * @File    : frontend\js\request.js
  * @Author  : 刘欣然
  * @Date    : 2026-03-22 01:16:41

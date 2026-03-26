@@ -1,7 +1,7 @@
 r"""
 Copyright (C) 2026 书途视界 All Rights Reserved.
 
-@Project : 书途 (Bookway)
+@Project : 书途 (BookWay)
 @File    : backend\routers\health.py
 @Author  : 刘欣然
 @Date    : 2026-03-21 20:28:23
