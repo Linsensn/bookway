@@ -13,12 +13,16 @@ from contextlib import asynccontextmanager
 from fastapi import FastAPI
 from fastapi.middleware.cors import CORSMiddleware
 
+from config.logger_config import setup_logger
 from config.state import MODEL_STATUS
 from sqlalchemy.exc import SQLAlchemyError
 from utils.exceptions import CustomAPIException, custom_api_exception_handler, global_exception_handler, sqlalchemy_error_handler
 from routers import health
 
-# 生命周期管理 (Lifespan)
+# 初始化并获取 logger 实例
+logger = setup_logger()
+
+# 生命周期管理
 @asynccontextmanager
 async def lifespan(app: FastAPI):
     """
