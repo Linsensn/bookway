@@ -63,6 +63,7 @@ async def lifespan(app: FastAPI):
     print(f"交互式 API 文档 (Swagger) :  http://127.0.0.1:8000/docs")
     print(f"备用 API 文档 (ReDoc)     :  http://127.0.0.1:8000/redoc")
     print(f"前端 WebAR 调试地址       :  http://127.0.0.1:5500/frontend/index.html") 
+    print(f"日志平台                  :  http://127.0.0.1:8888/") 
     print("=" * 60)
 
     yield  
@@ -94,7 +95,7 @@ app.add_exception_handler(SQLAlchemyError, sqlalchemy_error_handler)
 
 # 挂载所有业务路由
 # 将 health.py 里的路由插进来
-app.include_router(health.router, prefix="/api/v1")
+app.include_router(health.router)
 
 # 追加路由：
 # from routers import cv, book
