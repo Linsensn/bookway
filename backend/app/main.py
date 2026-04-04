@@ -95,7 +95,7 @@ app.add_exception_handler(SQLAlchemyError, sqlalchemy_error_handler)
 
 # 挂载所有业务路由
 # 将 health.py 里的路由插进来
-app.include_router(health.router)
+app.include_router(health.router, prefix="/api/v1")
 
 # 追加路由：
 # from routers import cv, book
