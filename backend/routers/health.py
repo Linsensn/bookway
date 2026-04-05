@@ -17,6 +17,7 @@ from fastapi.encoders import jsonable_encoder
 
 from utils.response import success
 from schemas.common import ResponseModel
+from config.logger_config import logger
 from config.state import MODEL_STATUS
 from utils.deps import get_db
 
@@ -39,6 +40,10 @@ async def health_check(response: Response, db: Session = Depends(get_db)):
     """
     # 检查模型状态
     models_ready = all(MODEL_STATUS.values())
+    if not models_ready:
+        # 记录具体是哪个模型还没准备好
+        not_ready = [k for k, v in MODEL_STATUS.items() if not v]
+        logger.warning(f"系统健康检查未通过：模型 {not_ready} 仍在初始化中")
     
     # 检查数据库连通性
     db_status = "down"
@@ -46,7 +51,9 @@ async def health_check(response: Response, db: Session = Depends(get_db)):
         db.execute(text("SELECT 1"))
         db_status = "up"
     except Exception as e:
-        print(f"数据库探活失败: {e}")
+        print(f"数据库探活失败，原因： {e}")
+        # 使用 logger.exception 会自动捕获并记录完整的错误堆栈
+        logger.exception(f"数据库探活失败，原因：{e}") 
         db_status = "error"
 
     # 综合判断
@@ -65,7 +72,9 @@ async def health_check(response: Response, db: Session = Depends(get_db)):
 
     # 根据状态动态返回响应
     if not is_ready:
-        # 探活失败：明确返回 success=False 和 503 状态码
+        # 探活失败记录一次警告
+        logger.error("Health Check Failed: 系统核心组件异常，已返回 503")
+        # 探活失败，明确返回 success=False 和 503 状态码
         return JSONResponse(
             status_code=status.HTTP_503_SERVICE_UNAVAILABLE,
             content=jsonable_encoder({
@@ -76,5 +85,5 @@ async def health_check(response: Response, db: Session = Depends(get_db)):
             })
         )
         
-    # 探活成功：继续使用快捷函数
+    # 探活成功，继续使用快捷函数
     return success(data=health_data, message="系统运转良好")
