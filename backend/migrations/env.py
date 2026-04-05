@@ -19,11 +19,11 @@ from config.database import Base
 # this is the Alembic Config object, which provides
 # access to the values within the .ini file in use.
 config = context.config
-user = os.getenv("DB_USER")
-password = os.getenv("DB_PASSWORD")
-host = os.getenv("DB_HOST")
-port = os.getenv("DB_PORT")
-dbname = os.getenv("DB_NAME")
+user = os.getenv("MYSQL_USER")
+password = os.getenv("MYSQL_PASSWORD")
+host = os.getenv("MYSQL_HOST")
+port = os.getenv("MYSQL_PORT")
+dbname = os.getenv("MYSQL_DATABASE")
 db_url = f"mysql+pymysql://{user}:{password}@{host}:{port}/{dbname}"
 config.set_main_option("sqlalchemy.url", db_url)
 

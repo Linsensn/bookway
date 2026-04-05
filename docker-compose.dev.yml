@@ -1,5 +1,3 @@
-version: '3.8'
-
 services:
     nginx:
         image: ccr.ccs.tencentyun.com/bookway-studio/bookway-frontend:latest
@@ -16,6 +14,9 @@ services:
             - backend
 
     backend:
+        build:
+            context: .
+            dockerfile: ./deploy/Dockerfile
         image: ccr.ccs.tencentyun.com/bookway-studio/bookway-backend:latest
         container_name: bookway-backend-dev
         # 挂载本地代码后，启用 FastAPI/Uvicorn 的热重载机制
@@ -24,13 +25,12 @@ services:
             - "8000:8000" # 暴露后端端口，便于使用 apifox 直接进行 API 单元测试
         environment:
             - REDIS_HOST=redis
-            - MYSQL_HOST=mysql-server
             - MODEL_PATH=/app/algorithm/weights
         env_file:
             - .env
         volumes:
             # 双向挂载：将本地 Python 源码与权重文件直接挂载入容器
-            - ./backend:/app 
+            - ./backend:/app
             - D:/Competition/bookway/algorithm/weights:/app/algorithm/weights:ro
         networks:
             - bookway-net
@@ -44,7 +44,6 @@ services:
                           capabilities: [gpu]
         depends_on:
             - redis
-            - mysql-server
 
     redis:
         image: redis:alpine
@@ -52,19 +51,6 @@ services:
         ports:
             - "6379:6379"
         # 移除资源限制策略，充分利用本地计算资源
-        networks:
-            - bookway-net
-
-    mysql-server:
-        image: mysql:8.0
-        container_name: bookway-mysql-dev
-        ports:
-            - "3306:3306"
-        environment:
-            - MYSQL_ROOT_PASSWORD=${MYSQL_ROOT_PASSWORD} # 建议在 .env 中统一定义
-            - MYSQL_DATABASE=bookway
-        volumes:
-            - ./deploy/mysql_data:/var/lib/mysql
         networks:
             - bookway-net
 
