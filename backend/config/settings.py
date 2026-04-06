@@ -18,11 +18,11 @@ class Settings(BaseSettings):
     Attributes:
         ENVIRONMENT (str): 运行环境，默认为 "development"。
         DEBUG (bool): 调试模式开关，默认为 True。
-        DB_HOST (str): 数据库主机地址，默认为 "127.0.0.1"。
-        DB_PORT (int): 数据库端口号，默认为 3306。
-        DB_USER (str): 数据库用户名，默认为 "root"。
-        DB_PASSWORD (str): 数据库密码，默认为 ""。
-        DB_NAME (str): 数据库名称，默认为 "bookway_dev"。
+        MYSQL_HOST (str): 数据库主机地址，默认为 "127.0.0.1"。
+        MYSQL_PORT (int): 数据库端口号，默认为 3306。
+        MYSQL_USER (str): 数据库用户名，默认为 "root"。
+        MYSQL_PASSWORD (str): 数据库密码，默认为 ""。
+        MYSQL_DATABASE (str): 数据库名称，默认为 "bookway_dev"。
         HUNYUAN_SECRET_ID (str): 腾讯云大模型 API 密钥 ID，默认为 ""，强制要求在环境中配置。
         HUNYUAN_SECRET_KEY (str): 腾讯云大模型 API 密钥 Key，默认为 ""，强制要求在环境中配置。
         DATABASE_URL (str): 通过计算字段动态生成的数据库连接 URL，符合 SQLAlchemy 的规范。
@@ -33,15 +33,16 @@ class Settings(BaseSettings):
     DEBUG: bool = True
     
     # 数据库连接参数
-    DB_HOST: str = "127.0.0.1"
-    DB_PORT: int = 3306
-    DB_USER: str = "root"
-    DB_PASSWORD: str = ""
-    DB_NAME: str = "bookway_dev"
+    MYSQL_HOST: str = "127.0.0.1"
+    MYSQL_PORT: int = 3306
+    MYSQL_DATABASE: str = "root"
+    MYSQL_PASSWORD: str = ""
+    MYSQL_USER: str = "bookway_dev"
     
     # 腾讯云大模型 API 密钥 (留空，强制要求在环境中配置)
     HUNYUAN_SECRET_ID: str = ""
     HUNYUAN_SECRET_KEY: str = ""
+    LLM_ENABLED: bool = True  # 是否启用大模型推荐功能，默认为 True，生产环境建议通过环境变量控制
 
     @computed_field
     @property
@@ -57,7 +58,7 @@ class Settings(BaseSettings):
             str: 格式化后的数据库连接 URL，符合 SQLAlchemy 的规范。
         """
 
-        return f"mysql+pymysql://{self.DB_USER}:{self.DB_PASSWORD}@{self.DB_HOST}:{self.DB_PORT}/{self.DB_NAME}?charset=utf8mb4"
+        return f"mysql+pymysql://{self.MYSQL_USER}:{self.MYSQL_PASSWORD}@{self.MYSQL_HOST}:{self.MYSQL_PORT}/{self.MYSQL_DATABASE}?charset=utf8mb4"
 
     # 指定读取的配置文件
     model_config = SettingsConfigDict(
