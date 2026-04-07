@@ -1,6 +1,6 @@
 
 # --- 第一阶段：编译构建 ---
-FROM python:3.9-slim-bookworm AS builder-stage
+FROM ccr.ccs.tencentyun.com/bookway-studio/python:3.9-slim-bookworm AS builder-stage
 
 ENV PYTHONDONTWRITEBYTECODE=1 \
     PYTHONUNBUFFERED=1 \
@@ -21,7 +21,7 @@ COPY backend/requirements.txt .
 RUN pip install --user --no-warn-script-location -r requirements.txt -i https://pypi.tuna.tsinghua.edu.cn/simple/
 
 # --- 第二阶段：运行阶段 ---
-FROM python:3.9-slim-bookworm
+FROM ccr.ccs.tencentyun.com/bookway-studio/python:3.9-slim-bookworm
 
 ENV PYTHONDONTWRITEBYTECODE=1 \
     PYTHONUNBUFFERED=1 \
