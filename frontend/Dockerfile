@@ -1,5 +1,5 @@
 # 使用轻量级的 Nginx 镜像作为基础
-FROM nginx:alpine
+FROM ccr.ccs.tencentyun.com/bookway-studio/nginx:alpine
 
 # 设置工作目录
 WORKDIR /usr/share/nginx/html
