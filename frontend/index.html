@@ -25,6 +25,9 @@ Copyright (C) 2026 书途视界 All Rights Reserved.
     <button id="btn-health">测试系统连接</button>
     <div id="result-box"></div>
 
+    <!-- ====================== 加这一个按钮 ====================== -->
+    <button onclick="goToAR()" style="margin-left:10px;">进入 AR 3D 演示</button>
+
     <script type="module">
         import { request } from './js/request.js';
 
@@ -40,6 +43,13 @@ Copyright (C) 2026 书途视界 All Rights Reserved.
                 console.log("请求被拦截了，原因：", error);
             }
         });
+    </script>
+
+    <!-- ====================== 跳转 AR 页面的脚本 ====================== -->
+    <script>
+        function goToAR() {
+            window.location.href = "./ar/index.html";
+        }
     </script>
 </body>
 
