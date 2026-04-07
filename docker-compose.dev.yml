@@ -31,7 +31,7 @@ services:
         volumes:
             # 双向挂载：将本地 Python 源码与权重文件直接挂载入容器
             - ./backend:/app
-            - D:/Competition/bookway/algorithm/weights:/app/algorithm/weights:ro
+            - ./algorithm/weights:/app/algorithm/weights:ro
         networks:
             - bookway-net
         deploy:
@@ -48,7 +48,7 @@ services:
             - "host.docker.internal:host-gateway" 
 
     redis:
-        image: redis:alpine
+        image: ccr.ccs.tencentyun.com/bookway-studio/redis:alpine
         container_name: bookway-redis-dev
         ports:
             - "6379:6379"
