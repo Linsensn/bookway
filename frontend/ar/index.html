@@ -1,0 +1,82 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<!--
+Copyright (C) 2026 书途视界 All Rights Reserved.
+
+@Project : 书途 (BookWay)
+@File    : frontend\ar\index.html
+@Author  : 刘欣然
+@Date    : 2026-04-07 22:40:19
+@Desc    : 简单AR示例，基于A-Frame与AR.js实现基础3D渲染，用于座舱功能技术预研
+-->
+
+<head>
+    <!--
+    @Section : 页面元信息与资源引入
+    @Usage   : 定义页面编码、视口、标题与核心依赖库
+    @Notes   : A-Frame为3D渲染引擎，AR.js提供AR能力
+    -->
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>BookWay AR座舱预研Demo</title>
+
+    <!-- A-Frame + AR.js  -->
+    <script src="https://aframe.io/releases/1.4.2/aframe.min.js"></script>
+    <script src="https://raw.githack.com/AR-js-org/AR.js/master/aframe/build/aframe-ar-nft.js"></script>
+
+    <!--
+    @Section : 页面样式
+    @Usage   : 设置全局布局、背景、按钮样式与无关UI隐藏
+    @Notes   : 隐藏VR入口按钮
+    -->
+    <style>
+        html, body { margin: 0; padding: 0; width: 100vw; height: 100vh; background: #000; }
+        .a-enter-vr { display: none !important; }
+        .back-btn {
+            position: fixed; top: 20px; left: 20px; z-index: 9999;
+            padding: 10px 20px; background: #4CC3D9; color: #fff; border: 0; border-radius: 4px;
+            cursor: pointer;
+        }
+    </style>
+</head>
+
+<body>
+    <!--
+    @Section : 返回首页按钮
+    @Usage   : 提供从AR页面退回首页的交互入口
+    @Notes   : 使用相对路径跳转，不影响路由结构
+    -->
+    <button class="back-btn" onclick="window.location='../index.html'">返回首页</button>
+
+    <!--
+    @Section : AR 3D场景
+    @Usage   : 初始化AR环境，加载摄像头，配置识别模式
+    @Notes   : 使用matrix 3x3标记识别，关闭调试UI
+    -->
+    <a-scene
+        arjs="
+            sourceType: webcam;
+            detectionMode: mono_and_matrix;
+            matrixCodeType: 3x3;
+            debugUIEnabled: false;
+        "
+        vr-mode-ui="enabled: false"
+    >
+        <!--
+        @Section : 3D几何体
+        @Usage   : 展示基础3D立方体，验证渲染引擎是否正常
+        @Notes   : 满足任务验收标准：本地可运行简单3D几何体
+        -->
+        <a-box position="0 0 -3" rotation="0 45 0" color="#4CC3D9"></a-box>
+
+        <!--
+        @Section : 光照系统
+        @Usage   : 为3D物体提供基础光影，提升立体感
+        @Notes   : 环境光+方向光组合，保证物体可见
+        -->
+        <a-light type="ambient" intensity="0.5"></a-light>
+        <a-light type="directional" position="5 5 5"></a-light>
+    </a-scene>
+
+</body>
+</html>

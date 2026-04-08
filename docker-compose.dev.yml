@@ -34,14 +34,14 @@ services:
             - ./algorithm/weights:/app/algorithm/weights:ro
         networks:
             - bookway-net
-        deploy:
-            resources:
-                reservations:
-                    # 激活 GPU 直通机制，允许容器直接调用 RTX 4060 加速 YOLOv8 与 PaddleOCR
-                    devices:
-                        - driver: nvidia
-                          count: 1
-                          capabilities: [gpu]
+        #deploy:
+        #   resources:
+        #        reservations:
+        #           # 激活 GPU 直通机制，允许容器直接调用 RTX 4060 加速 YOLOv8 与 PaddleOCR
+        #            devices:
+        #               - driver: nvidia
+        #                 count: 1
+        #                  capabilities: [gpu]
         depends_on:
             - redis
         extra_hosts:
