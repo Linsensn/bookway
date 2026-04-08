@@ -215,4 +215,7 @@ def downgrade() -> None:
     for a in SEED_ADMINS:
         op.execute(sa.text(f"DELETE FROM `admins` WHERE `username` = '{a['username']}'"))
     
+    for s in SEED_SEARCH_LOGS:
+        op.execute(sa.text(f"DELETE FROM `search_logs` WHERE `device_id` = '{s['device_id']}' AND `search_keyword` = '{s['search_keyword']}'"))
+    
     print("[Seed Data] All seed data removed")

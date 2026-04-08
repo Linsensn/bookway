@@ -25,7 +25,6 @@ class Device(Base):
         os_type (str): 操作系统(如 Android 12)
         browser_type (str): 浏览器环境(如 Chrome)
         last_active_at (datetime): 最后活跃时间
-        created_at (datetime): 记录创建时间
     """
 
     __tablename__ = "devices"
@@ -39,4 +38,3 @@ class Device(Base):
         onupdate=func.now(),
         comment="最后活跃时间"
     )
-    created_at = Column(DateTime(timezone=True), server_default=func.now(), comment="创建时间")
