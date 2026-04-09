@@ -3,7 +3,7 @@ Copyright (C) 2026 书途视界 All Rights Reserved.
 
 @Project : 书途 (BookWay)
 @File    : backend\models\__init__.py
-@Author  : 刘欣然
+@Author  : 封旭清
 @Date    : 2026-03-28 00:00:00
 @Desc    : 数据库模型模块统一导出。
 """

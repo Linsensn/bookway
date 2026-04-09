@@ -3,7 +3,7 @@ Copyright (C) 2026 书途视界 All Rights Reserved.
 
 @Project : 书途 (BookWay)
 @File    : backend\models\book.py
-@Author  : 刘欣然
+@Author  : 封旭清
 @Date    : 2026-03-28 00:00:00
 @Desc    : 正式馆藏书库模型，存储经过审核确认的真实书籍数据。
 """

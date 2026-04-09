@@ -3,7 +3,7 @@ Copyright (C) 2026 书途视界 All Rights Reserved.
 
 @Project : 书途 (BookWay)
 @File    : backend\migrations\versions\20260407_123456_add_seed_users.py
-@Author  : 刘欣然
+@Author  : 封旭清
 @Date    : 2026-04-07 12:34:56
 @Desc    : 种子用户数据迁移脚本，包含幂等性检查和环境控制。
 

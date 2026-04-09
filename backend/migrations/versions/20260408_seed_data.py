@@ -3,7 +3,7 @@ Copyright (C) 2026 书途视界 All Rights Reserved.
 
 @Project : 书途 (BookWay)
 @File    : backend\migrations\versions\20260408_seed_data.py
-@Author  : 刘欣然
+@Author  : 封旭清
 @Date    : 2026-04-08 00:00:00
 @Desc    : 全表种子数据迁移脚本，包含 devices、books、pending_books、admins、search_logs。
 
