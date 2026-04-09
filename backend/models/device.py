@@ -9,10 +9,10 @@ Copyright (C) 2026 书途视界 All Rights Reserved.
 """
 
 from sqlalchemy import Column, String, DateTime, func
-from config.database import Base
+from models.base import BaseModel
 
 
-class Device(Base):
+class Device(BaseModel):
     """
     设备标识表。
 

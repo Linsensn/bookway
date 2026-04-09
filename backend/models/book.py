@@ -8,7 +8,7 @@ Copyright (C) 2026 书途视界 All Rights Reserved.
 @Desc    : 正式馆藏书库模型，存储经过审核确认的真实书籍数据。
 """
 
-from sqlalchemy import Column, Integer, String, Text
+from sqlalchemy import Column, Integer, String, Text, Date
 from models.base import BaseModel
 
 
@@ -24,11 +24,11 @@ class Book(BaseModel):
         author (str): 作者姓名
         isbn (str): 国际标准书号，唯一索引
         publisher (str): 出版社名称
-        publish_date (str): 出版日期，格式如 '2024-01-01'
+        publish_date (date): 出版日期
         location (str): 馆藏位置，如 'A区-3层-05架'
         cover_url (str): 封面图片URL地址
         summary (str): 图书简介/内容简介
-        category (str): 图书分类，如 '计算机/技术'
+        category_tag (str): 图书分类，如 '计算机/技术'
     """
 
     __tablename__ = "books"
@@ -37,8 +37,8 @@ class Book(BaseModel):
     author = Column(String(255), nullable=False, comment="作者姓名")
     isbn = Column(String(20), unique=True, index=True, nullable=False, comment="ISBN")
     publisher = Column(String(255), nullable=True, comment="出版社名称")
-    publish_date = Column(String(20), nullable=True, comment="出版日期")
+    publish_date = Column(Date, nullable=True, comment="出版日期")
     location = Column(String(100), nullable=False, comment="馆藏位置")
     cover_url = Column(Text, nullable=True, comment="封面图片URL")
     summary = Column(Text, nullable=True, comment="图书简介")
-    category = Column(String(100), nullable=True, comment="图书分类")
+    category_tag = Column(String(100), nullable=True, comment="图书分类")
