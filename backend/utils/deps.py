@@ -14,6 +14,7 @@ from fastapi.security import OAuth2PasswordBearer
 from jose import jwt, JWTError
 from config.settings import settings
 from models.admin import Admin
+from utils.exceptions import HttpErrMsg 
 
 # 定义 OAuth2 的 Token 接收入口
 oauth2_scheme = OAuth2PasswordBearer(tokenUrl="/api/v1/admin/login")
@@ -57,7 +58,7 @@ def get_current_admin(db: SessionLocal = Depends(get_db), token: str = Depends(o
     
     credentials_exception = HTTPException(
         status_code=status.HTTP_401_UNAUTHORIZED,
-        detail="凭证无效或已过期，请重新登录",
+        detail=HttpErrMsg.UNAUTHORIZED,
         headers={"WWW-Authenticate": "Bearer"},
     )
     
@@ -77,6 +78,7 @@ def get_current_admin(db: SessionLocal = Depends(get_db), token: str = Depends(o
         
     # 校验账号是否被封禁
     if not admin.is_active:
-        raise HTTPException(status_code=status.HTTP_403_FORBIDDEN, detail="此管理员账号已被禁用")
+        raise HTTPException(status_code=status.HTTP_403_FORBIDDEN, 
+            detail=HttpErrMsg.ACCOUNT_DISABLED)
         
     return admin

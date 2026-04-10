@@ -17,4 +17,4 @@ from . import auth
 admin_router = APIRouter()
 
 # 把细分的路由挂载到总路由上
-admin_router.include_router(auth.router, prefix="/auth")
+admin_router.include_router(auth.router, prefix="/auth", tags=["管理员鉴权"])

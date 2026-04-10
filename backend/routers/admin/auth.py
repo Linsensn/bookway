@@ -67,29 +67,3 @@ def login_for_access_token(
         "role": admin.role,
         "nickname": admin.nickname
     }
-
-
-@router.get("/me", summary="获取当前管理员信息", response_model=ResponseModel[dict])
-def get_admin_profile(current_admin: Admin = Depends(get_current_admin)):
-    """
-    提取并返回当前登录的管理员信息
-    
-    Args:
-        current_admin (Admin): 通过 get_current_admin 依赖注入获取的当前管理员实例，包含其权限信息。
-    
-    Returns:
-        dict: 包含管理员 id、username、nickname 和 role 的字典数据。
-    
-    Raises:
-        HTTPException: 当管理员未登录或令牌无效时抛出 401 错误；当管理员账号被禁用时抛出 403 错误。
-    """
-    
-    return success(
-        data={
-            "id": current_admin.id,
-            "username": current_admin.username,
-            "nickname": current_admin.nickname,
-            "role": current_admin.role
-        }, 
-        message="获取管理员信息成功"
-    )
