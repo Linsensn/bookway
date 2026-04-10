@@ -8,7 +8,7 @@ Copyright (C) 2026 书途视界 All Rights Reserved.
 @Desc    : 待确认书库模型，用于隔离大模型幻觉数据，由算法自动创建，需管理员审核后才能流转至正式馆藏。
 """
 
-from sqlalchemy import Column, Integer, String, Text, Enum
+from sqlalchemy import Column, Integer, String, Text, Enum, Date
 from models.base import BaseModel
 import enum
 
@@ -49,7 +49,7 @@ class PendingBook(BaseModel):
     author = Column(String(255), nullable=True, comment="作者姓名")
     isbn = Column(String(20), nullable=True, comment="ISBN")
     publisher = Column(String(255), nullable=True, comment="出版社名称")
-    publish_date = Column(String(20), nullable=True, comment="出版日期")
+    publish_date = Column(Date, nullable=True, comment="出版日期")
     location = Column(String(100), nullable=True, comment="推测的馆藏位置")
     cover_url = Column(Text, nullable=True, comment="封面图片URL")
     summary = Column(Text, nullable=True, comment="大模型生成的简介")
@@ -57,4 +57,4 @@ class PendingBook(BaseModel):
     status = Column(Enum(PendingBookStatus), default=PendingBookStatus.PENDING, comment="审核状态")
     rejected_reason = Column(Text, nullable=True, comment="驳回原因")
     search_keyword = Column(String(255), nullable=True, comment="触发搜索关键词")
-    device_id = Column(String(100), nullable=True, index=True, comment="设备ID")
+    device_id = Column(String(64), nullable=True, index=True, comment="设备ID")

@@ -45,7 +45,7 @@ class SearchLog(BaseModel):
 
     __tablename__ = "search_logs"
 
-    device_id = Column(String(100), nullable=False, index=True, comment="设备ID")
+    device_id = Column(String(64), nullable=False, index=True, comment="设备ID")
     search_keyword = Column(String(255), nullable=True, comment="搜索关键词")
     image_hash = Column(String(64), nullable=True, index=True, comment="图像指纹")
     result_type = Column(Enum(SearchResultType), nullable=True, comment="结果类型")
