@@ -12,3 +12,8 @@ loguru==0.7.3
 
 anyio==4.12.1
 typing_extensions==4.15.0
+
+# jwt 鉴权
+passlib[bcrypt]==1.7.4
+python-jose==3.5.0
+python-multipart==0.0.20

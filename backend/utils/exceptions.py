@@ -8,6 +8,8 @@ Copyright (C) 2026 书途视界 All Rights Reserved.
 @Desc    : 全局异常处理与状态码字典模块。集中定义业务状态码枚举、自定义业务异常类，并提供 FastAPI 全局异常拦截器，确保所有报错均以标准 JSON 契约返回。
 """
 
+from fastapi import HTTPException
+from fastapi.exceptions import RequestValidationError
 import traceback
 from enum import Enum
 from fastapi import Request, status
@@ -15,6 +17,24 @@ from fastapi.responses import JSONResponse
 from fastapi.encoders import jsonable_encoder
 from sqlalchemy.exc import SQLAlchemyError, IntegrityError
 from config.settings import settings
+
+# 专门为 HTTP 标准错误（400, 401, 403, 404）准备的提示语常量
+class HttpErrMsg:
+    """HTTP 错误提示语字典常量。
+
+    Attributes:
+        PARAM_INVALID (str): 400 Bad Request 的提示语。
+        PAYLOAD_TOO_LARGE (str): 413 Payload Too Large 的提示语。
+        METHOD_NOT_ALLOW (str): 405 Method Not Allowed 的提示语。
+        UNAUTHORIZED (str): 401 Unauthorized 的提示语。
+        PERMISSION_DENIED (str): 403 Forbidden 的提示语。
+        NOT_FOUND (str): 404 Not Found 的提示语。
+    """
+    LOGIN_FAILED = "用户名或密码错误"
+    ACCOUNT_DISABLED = "账号已被禁用"
+    UNAUTHORIZED = "凭证无效或已过期，请重新登录"
+    PERMISSION_DENIED = "权限不足，拒绝访问"
+    NOT_FOUND = "请求的资源或路由不存在"
 
 # 状态码字典枚举
 class ErrorCode(int, Enum):
@@ -185,3 +205,65 @@ async def global_exception_handler(request: Request, exc: Exception):
         "data": error_data or {}
     }
     return JSONResponse(status_code=status.HTTP_500_INTERNAL_SERVER_ERROR, content=content)
+
+async def http_exception_handler(request: Request, exc: HTTPException):
+    """
+    专门拦截 FastAPI 自带的 HTTPException，比如 401未授权、403禁止访问、404找不到路由等，将其格式化为我们统一的 ResponseModel 结构，同时保留原本的 HTTP 状态码。
+    
+    Args:
+        request (Request): 触发异常的原始 HTTP 请求。
+        exc (HTTPException): FastAPI 抛出的 HTTPException 实例，包含 status_code 和 detail。
+    
+    Returns:
+        JSONResponse: 以 HTTPException 的 status_code 作为响应状态码，内容格式化为统一的 ResponseModel 结构。
+    
+    Raises:
+        无
+    """
+    
+    content = {
+        "code": exc.status_code,  # 直接用 HTTP 状态码作为业务码（比如 404, 401）
+        "success": False,
+        "message": str(exc.detail), # 提取详细错误信息
+        "data": {}
+    }
+    return JSONResponse(status_code=exc.status_code, content=content)
+
+async def validation_exception_handler(request: Request, exc: RequestValidationError):
+    """
+    专门拦截 FastAPI 底层数据校验失败（422 Unprocessable Entity）的异常，如：前端漏传必填参数、数据类型错误（如要求 int 传了 str）等。
+    
+    Args:
+        request (Request): 触发异常的原始 HTTP 请求。
+        exc (RequestValidationError): FastAPI 抛出的数据校验异常实例，包含错误详情列表。
+    
+    Returns:
+        JSONResponse: 以 422 状态码响应，内容格式化为统一的 ResponseModel 结构，并在 message 字段提供友好的错误提示。
+    
+    Raises:
+        无
+    """
+    
+    # 获取完整的错误列表
+    errors = exc.errors()
+    
+    # 提取第一个报错的字段名和错误信息，拼装成友好的提示语给前端弹窗
+    if errors:
+        error_field = errors[0].get("loc")[-1] if errors[0].get("loc") else "未知字段"
+        error_msg = errors[0].get("msg")
+        friendly_message = f"参数错误: [{error_field}] {error_msg}"
+    else:
+        friendly_message = "请求参数格式校验失败"
+
+    content = {
+        "code": status.HTTP_422_UNPROCESSABLE_ENTITY, # 422
+        "success": False,
+        "message": friendly_message,
+        "data": {"detail": errors} # 将完整的错误明细放进 data，方便调试
+    }
+    
+    return JSONResponse(
+        status_code=status.HTTP_422_UNPROCESSABLE_ENTITY,
+        content=content
+    )
+
