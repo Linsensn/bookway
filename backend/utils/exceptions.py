@@ -47,7 +47,7 @@ class ErrorCode(int, Enum):
         WEAK_FEATURE_WARN (int): 10003, 弱特征警告，正在降级识别。
         OCR_TEXT_EMPTY (int): 10004, OCR 未提取到有效文字。
         BOOK_NOT_FOUND (int): 10005, 三级检索均未命中目标。
-        PARAM_INVALID (int): 20001, 客户端传参格式错误。
+        BUSINESS_PARAM_ERROR (int): 20001, 客户端传参格式错误。
         PAYLOAD_TOO_LARGE (int): 20002, 上传图像二进制流体积过大。
         METHOD_NOT_ALLOW (int): 20003, HTTP 请求方法不支持。
         LLM_RECOMMEND_BUSY (int): 30001, 大模型个性化推荐服务资源繁忙。
@@ -62,10 +62,13 @@ class ErrorCode(int, Enum):
     WEAK_FEATURE_WARN = 10003
     OCR_TEXT_EMPTY = 10004
     BOOK_NOT_FOUND = 10005
-    
-    PARAM_INVALID = 20001
+
+    BUSINESS_PARAM_ERROR = 20001
     PAYLOAD_TOO_LARGE = 20002
     METHOD_NOT_ALLOW = 20003
+    ADMIN_NOT_FOUND = 20004
+    ADMIN_ALREADY_EXISTS = 20005
+    CANT_DELETE_SELF = 20006
     
     LLM_RECOMMEND_BUSY = 30001
     LLM_VALIDATION_FAILED = 30002
@@ -81,7 +84,7 @@ ERROR_MESSAGES = {
     ErrorCode.OCR_TEXT_EMPTY: "未提取到有效文字",
     ErrorCode.BOOK_NOT_FOUND: "未找到目标书籍，请更换区域",
     
-    ErrorCode.PARAM_INVALID: "传参格式错误",
+    ErrorCode.BUSINESS_PARAM_ERROR: "业务级参数格式错误",
     ErrorCode.PAYLOAD_TOO_LARGE: "上传图像体积过大",
     ErrorCode.METHOD_NOT_ALLOW: "请求方法不支持",
     
