@@ -9,7 +9,7 @@ Copyright (C) 2026 书途视界 All Rights Reserved.
 
 Revision ID: 20260407_123456_add_seed_users
 Revises: 45675663a15c
-Create Date: 2026-04-07 12:34:56.000000
+Create Date: 2026-04-07 12:34:56.468927
 
 使用方法:
     # 执行迁移（含种子数据插入，APP_ENV=development 时生效）

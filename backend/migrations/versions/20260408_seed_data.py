@@ -4,12 +4,12 @@ Copyright (C) 2026 书途视界 All Rights Reserved.
 @Project : 书途 (BookWay)
 @File    : backend\migrations\versions\20260408_seed_data.py
 @Author  : 封旭清
-@Date    : 2026-04-08 00:00:00
+@Date    : 2026-04-08 19:43:21
 @Desc    : 全表种子数据迁移脚本，包含 devices、books、pending_books、admins、search_logs。
 
 Revision ID: 20260408_seed_data
 Revises: 20260407_123456_add_seed_users
-Create Date: 2026-04-08 00:00:00.000000
+Create Date: 2026-04-08 13:02:56.898483
 """
 
 from typing import Sequence, Union
@@ -23,9 +23,7 @@ branch_labels: Union[str, Sequence[str], None] = None
 depends_on: Union[str, Sequence[str], None] = None
 
 
-# ============================================================
 # 种子数据定义
-# ============================================================
 
 SEED_DEVICES = [
     {"device_id": "uuid-device-001", "os_type": "Android 12", "browser_type": "Chrome 120"},
