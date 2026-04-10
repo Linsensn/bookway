@@ -29,9 +29,7 @@ from alembic import op
 import sqlalchemy as sa
 import os
 
-# ============================================================
 # Migration 版本标识
-# ============================================================
 # 当前迁移的版本 ID（唯一标识）
 revision: str = '20260407_123456_add_seed_users'
 # 依赖的上一个迁移版本（基于最新的 init_tables 迁移）
@@ -42,9 +40,7 @@ branch_labels: Union[str, Sequence[str], None] = None
 depends_on: Union[str, Sequence[str], None] = None
 
 
-# ============================================================
 # 种子数据定义
-# ============================================================
 # 预定义的测试用户数据，硬编码在迁移脚本中
 SEED_USERS = [
     {
@@ -83,11 +79,9 @@ def upgrade() -> None:
         - 默认为 development 环境
     """
     
-    # ============================================================
-    # 步骤 1：创建 users 表（使用 IF NOT EXISTS 实现幂等）
-    # ============================================================
+    # 创建 users 表（使用 IF NOT EXISTS 实现幂等）
     # 注意：MySQL 的 CREATE TABLE IF NOT EXISTS 需要使用特定语法
-    # 这里我们使用 op.execute() 执行原生 SQL
+    # 使用 op.execute() 执行原生 SQL
     op.execute("""
         CREATE TABLE IF NOT EXISTS `users` (
             `id` BIGINT UNSIGNED AUTO_INCREMENT PRIMARY KEY,
@@ -101,9 +95,7 @@ def upgrade() -> None:
         ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4
     """)
     
-    # ============================================================
-    # 步骤 2：环境检查
-    # ============================================================
+    # 环境检查
     # 获取当前运行环境，默认为 development
     # 生产环境（production）跳过所有种子数据插入
     app_env = os.getenv('APP_ENV', 'development').lower()
@@ -114,9 +106,7 @@ def upgrade() -> None:
     
     print(f"[Seed Data] Starting seed insertion: APP_ENV={app_env}")
     
-    # ============================================================
-    # 步骤 3：批量插入种子数据（幂等操作）
-    # ============================================================
+    # 批量插入种子数据（幂等操作）
     # 对每一条种子数据执行插入前检查，确保幂等性
     # 使用 MySQL 的 INSERT ... WHERE NOT EXISTS 模式
     # 注意：数据硬编码在脚本中，使用 f-string 安全拼接
@@ -143,35 +133,8 @@ def upgrade() -> None:
 
 def downgrade() -> None:
     """
-    回滚函数：删除种子用户数据
-    
-    幂等性实现：
-        1. 使用 DELETE FROM ... WHERE IN (...) 一次性删除
-        2. 如果记录不存在，DELETE 操作不会报错（0 rows affected）
-        
-    注意：
-        - 仅删除我们插入的种子数据，不影响其他用户
-        - 使用 username 列表进行精确匹配
+    回滚函数：删除 users 表
     """
+    op.execute("DROP TABLE IF EXISTS `users`")
     
-    # ============================================================
-    # 步骤 1：获取所有需要删除的 username
-    # ============================================================
-    usernames = [user["username"] for user in SEED_USERS]
-    
-    # ============================================================
-    # 步骤 2：构建 IN 子句的参数化查询
-    # ============================================================
-    # 将 username 列表转换为 MySQL 格式的字符串
-    # 例如: "'admin', 'alice', 'bob'"
-    username_values = ", ".join([f"'{name}'" for name in usernames])
-    
-    # ============================================================
-    # 步骤 3：执行删除操作
-    # ============================================================
-    # 使用原生 SQL 一次性删除所有匹配的种子数据
-    op.execute(sa.text(f"""
-        DELETE FROM `users` WHERE `username` IN ({username_values})
-    """))
-    
-    print(f"[Seed Data] Seed data removed: {len(usernames)} user(s)")
+    print(f"[Seed Data] Table dropped: users")
