@@ -13,8 +13,11 @@ import os
 sys.path.insert(0, os.path.dirname(os.path.dirname(__file__)))
 from config.database import Base
 # 导入 models 目录下的 .py 等模型文件
-# import models.device 
-# import models.book
+from models.book import Book
+from models.device import Device
+from models.pending_book import PendingBook
+from models.admin import Admin
+from models.search_log import SearchLog
 
 # this is the Alembic Config object, which provides
 # access to the values within the .ini file in use.
