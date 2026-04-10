@@ -4,7 +4,7 @@ Copyright (C) 2026 书途视界 All Rights Reserved.
 @Project : 书途 (BookWay)
 @File    : backend\models\pending_book.py
 @Author  : 封旭清
-@Date    : 2026-03-28 00:00:00
+@Date    : 2026-03-28 15:23:02
 @Desc    : 待确认书库模型，用于隔离大模型幻觉数据，由算法自动创建，需管理员审核后才能流转至正式馆藏。
 """
 

@@ -4,7 +4,7 @@ Copyright (C) 2026 书途视界 All Rights Reserved.
 @Project : 书途 (BookWay)
 @File    : backend\models\search_log.py
 @Author  : 封旭清
-@Date    : 2026-03-28 00:00:00
+@Date    : 2026-03-28 15:32:45
 @Desc    : 搜索日志模型，记录用户每次书籍检索的行为与结果，用于数据分析与异常溯源。
 """
 
