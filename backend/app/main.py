@@ -55,14 +55,13 @@ async def lifespan(app: FastAPI):
     
     print("[BookWay 引擎启动] 所有核心组件就绪，开始接收前端请求！")
 
-    # ... 你之前的模型加载代码 ...
     print("[BookWay 引擎启动] 所有核心组件就绪，开始接收前端请求！")
     
-    # 🌟 新增：在控制台打印漂亮的传送门面板
+    # 传送门面板
     print("=" * 60)
     print(f"交互式 API 文档 (Swagger) :  http://127.0.0.1:8000/docs")
     print(f"备用 API 文档 (ReDoc)     :  http://127.0.0.1:8000/redoc")
-    print(f"前端 WebAR 调试地址       :  http://127.0.0.1:5500/frontend/index.html") 
+    print(f"前端 WebAR 调试地址       :  http://127.0.0.1/") 
     print(f"日志平台                  :  http://127.0.0.1:8888/") 
     print("=" * 60)
 
