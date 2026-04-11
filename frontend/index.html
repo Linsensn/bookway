@@ -30,6 +30,12 @@ Copyright (C) 2026 书途视界 All Rights Reserved.
 
     <script type="module">
         import { request } from './js/request.js';
+        import { getDeviceId } from './js/utils/device.js';
+
+        // App 启动时立即执行，如果没有则自动生成并存入 localStorage
+        const deviceId = getDeviceId();
+        console.log("设备已初始化，Device ID ->", deviceId);
+
 
         document.getElementById('btn-health').addEventListener('click', async () => {
             alert("点到了")

@@ -35,7 +35,14 @@ export class Http {
             ...options.headers,
         };
 
-        //
+        // 判断请求路径，如果不是登录接口，才去获取并携带 Token
+        if (!endpoint.includes("/login")) {
+            const token = localStorage.getItem("token");
+            if (token) {
+                headers["Authorization"] = `Bearer ${token}`;
+            }
+        }
+
         if (!isFormData && !headers["Content-Type"]) {
             headers["Content-Type"] = "application/json";
         }
@@ -60,9 +67,18 @@ export class Http {
 
             // HTTP 状态码层面的严重异常 (4xx, 5xx)
             if (!response.ok) {
-                const errorMsg =
-                    result.message || `网络开小差了 (${response.status})`;
-                this.showToast(errorMsg);
+                // 如果是 401，可以直接在这里清空非法 Token 并跳回登录页
+                if (response.status === 401) {
+                    this.showToast("登录已过期，请重新登录");
+                    localStorage.removeItem("token");
+                    window.location.href = "/login.html";
+                } else if (response.status === 403) {
+                    this.showToast("权限不足或账号已被禁用");
+                } else {
+                    const errorMsg =
+                        result.message || `网络开小差了 (${response.status})`;
+                    this.showToast(errorMsg);
+                }
                 return Promise.reject(result);
             }
 
@@ -129,7 +145,7 @@ export class Http {
 
     /**
      * 发起 PUT 请求
-     * 
+     *
      * @param {string} endpoint - 接口路由路径
      * @param {Object|FormData} data - 请求体数据
      * @return {Promise<any>}
@@ -144,7 +160,7 @@ export class Http {
 
     /**
      * 发起 DELETE 请求
-     * 
+     *
      * @param {string} endpoint - 接口路由路径
      * @param {Object} params - URL 查询参数对象 (如需通过 URL 传参)
      * @return {Promise<any>}
