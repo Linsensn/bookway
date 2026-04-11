@@ -108,21 +108,21 @@ SEED_PENDING_BOOKS = [
 SEED_ADMINS = [
     {
         "username": "admin",
-        "password_hash": "$2b$12$LQv3c1yqBWVHxkd0LHAkCOYz6TtxMQJqhN8/X4.wSqM8P4xLQ2OVK",
+        "password_hash": "$2b$12$hbVbRCstnHDXA0Cmcqi/3OckMg/RfiuQ9KVW6FyWbDSMxp2svFm02",
         "nickname": "超级管理员",
         "role": "admin",
         "is_active": True,
     },
     {
         "username": "manager_liu",
-        "password_hash": "$2b$12$LQv3c1yqBWVHxkd0LHAkCOYz6TtxMQJqhN8/X4.wSqM8P4xLQ2OVK",
+        "password_hash": "$2b$12$hbVbRCstnHDXA0Cmcqi/3OckMg/RfiuQ9KVW6FyWbDSMxp2svFm02",
         "nickname": "刘经理",
         "role": "manager",
         "is_active": True,
     },
     {
         "username": "qc_zhang",
-        "password_hash": "$2b$12$LQv3c1yqBWVHxkd0LHAkCOYz6TtxMQJqhN8/X4.wSqM8P4xLQ2OVK",
+        "password_hash": "$2b$12$hbVbRCstnHDXA0Cmcqi/3OckMg/RfiuQ9KVW6FyWbDSMxp2svFm02",
         "nickname": "张质控",
         "role": "qc",
         "is_active": True,
