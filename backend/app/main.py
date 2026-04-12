@@ -12,11 +12,15 @@ import time
 from contextlib import asynccontextmanager
 from fastapi import FastAPI
 from fastapi.middleware.cors import CORSMiddleware
+from fastapi.exceptions import RequestValidationError
 
 from config.logger_config import setup_logger
 from config.state import MODEL_STATUS
 from sqlalchemy.exc import SQLAlchemyError
-from utils.exceptions import CustomAPIException, custom_api_exception_handler, global_exception_handler, sqlalchemy_error_handler
+from fastapi import HTTPException
+from utils.exceptions import CustomAPIException, custom_api_exception_handler
+from utils.exceptions import global_exception_handler, sqlalchemy_error_handler
+from utils.exceptions import http_exception_handler, validation_exception_handler
 from routers import health
 
 # 初始化并获取 logger 实例
@@ -55,14 +59,13 @@ async def lifespan(app: FastAPI):
     
     print("[BookWay 引擎启动] 所有核心组件就绪，开始接收前端请求！")
 
-    # ... 你之前的模型加载代码 ...
     print("[BookWay 引擎启动] 所有核心组件就绪，开始接收前端请求！")
     
-    # 🌟 新增：在控制台打印漂亮的传送门面板
+    # 传送门面板
     print("=" * 60)
     print(f"交互式 API 文档 (Swagger) :  http://127.0.0.1:8000/docs")
     print(f"备用 API 文档 (ReDoc)     :  http://127.0.0.1:8000/redoc")
-    print(f"前端 WebAR 调试地址       :  http://127.0.0.1:5500/frontend/index.html") 
+    print(f"前端 WebAR 调试地址       :  http://127.0.0.1/") 
     print(f"日志平台                  :  http://127.0.0.1:8888/") 
     print("=" * 60)
 
@@ -86,18 +89,25 @@ app.add_middleware(
     allow_methods=["*"],
     allow_headers=["*"],
 )
+
+
 # 挂载自定义业务异常拦截器
 app.add_exception_handler(CustomAPIException, custom_api_exception_handler)
-# 挂载全局兜底异常拦截器
-app.add_exception_handler(Exception, global_exception_handler)
+# 挂载 HTTPException 拦截器
+app.add_exception_handler(HTTPException, http_exception_handler)
 # 挂载 SQLAlchemy 异常拦截器
 app.add_exception_handler(SQLAlchemyError, sqlalchemy_error_handler)
+# 挂载请求验证异常拦截器
+app.add_exception_handler(RequestValidationError, validation_exception_handler)
+# 挂载全局兜底异常拦截器
+app.add_exception_handler(Exception, global_exception_handler)
 
 # 挂载所有业务路由
 # 将 health.py 里的路由插进来
 app.include_router(health.router, prefix="/api/v1")
 
 # 追加路由：
-# from routers import cv, book
+from routers.admin import admin_router
+app.include_router(admin_router, prefix="/api/v1/admin", tags=["管理员后台"])
 # app.include_router(cv.router, prefix="/api/v1/cv")
 # app.include_router(book.router, prefix="/api/v1/book")

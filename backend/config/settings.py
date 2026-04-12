@@ -26,6 +26,9 @@ class Settings(BaseSettings):
         HUNYUAN_SECRET_ID (str): 腾讯云大模型 API 密钥 ID，默认为 ""，强制要求在环境中配置。
         HUNYUAN_SECRET_KEY (str): 腾讯云大模型 API 密钥 Key，默认为 ""，强制要求在环境中配置。
         DATABASE_URL (str): 通过计算字段动态生成的数据库连接 URL，符合 SQLAlchemy 的规范。
+        JWT_SECRET_KEY (str): JWT 鉴权的密钥，默认为 "bookway_super_secret_key_2026_fallback"。
+        JWT_ALGORITHM (str): JWT 鉴权使用的算法，默认为 "HS256"。
+        ACCESS_TOKEN_EXPIRE_MINUTES (int): JWT 访问令牌的过期时间，单位为分钟，默认为 1440（即 24 小时）。
     """
     
     # 运行环境控制
@@ -43,6 +46,11 @@ class Settings(BaseSettings):
     HUNYUAN_SECRET_ID: str = ""
     HUNYUAN_SECRET_KEY: str = ""
     LLM_ENABLED: bool = True  # 是否启用大模型推荐功能，默认为 True，生产环境建议通过环境变量控制
+
+    # JWT 鉴权配置
+    JWT_SECRET_KEY: str = "bookway_super_secret_key_2026_fallback"  # 作为本地开发的保底默认值
+    JWT_ALGORITHM: str = "HS256"
+    ACCESS_TOKEN_EXPIRE_MINUTES: int = 1440  # 24小时有效期
 
     @computed_field
     @property
