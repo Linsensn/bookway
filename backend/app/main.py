@@ -106,8 +106,8 @@ app.add_exception_handler(Exception, global_exception_handler)
 # 将 health.py 里的路由插进来
 app.include_router(health.router, prefix="/api/v1")
 
-# 追加路由：
+# 追加路由
 from routers.admin import admin_router
-app.include_router(admin_router, prefix="/api/v1/admin", tags=["管理员后台"])
-# app.include_router(cv.router, prefix="/api/v1/cv")
-# app.include_router(book.router, prefix="/api/v1/book")
+app.include_router(admin_router, prefix="/api/v1/admin")
+from routers.cv import cv_router
+app.include_router(cv_router, prefix="/api/v1/cv")
