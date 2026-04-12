@@ -20,7 +20,7 @@ from utils.security import verify_password, create_access_token
 from schemas.common import ResponseModel
 from utils.response import success
 
-router = APIRouter(tags=["管理员鉴权"])
+router = APIRouter()
 
 @router.post("/login", summary="管理员登录接口")
 def login_for_access_token(

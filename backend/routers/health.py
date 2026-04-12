@@ -22,9 +22,9 @@ from config.state import MODEL_STATUS
 from utils.deps import get_db
 
 # 声明一个路由实例
-router = APIRouter()
+router = APIRouter(tags=["基础设施"])
 
-@router.get("/health", tags=["基础设施"], response_model=ResponseModel[dict])
+@router.get("/health", summary="系统健康检查", response_model=ResponseModel[dict])
 async def health_check(response: Response, db: Session = Depends(get_db)):
     """
     执行深度系统健康检查与依赖状态嗅探。
