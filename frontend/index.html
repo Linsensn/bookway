@@ -28,6 +28,9 @@ Copyright (C) 2026 书途视界 All Rights Reserved.
     <!-- ====================== 加这一个按钮 ====================== -->
     <button onclick="goToAR()" style="margin-left:10px;">进入 AR 3D 演示</button>
 
+    <!-- ====================== 跳转到后端管理员按钮 ====================== -->
+    <button onclick="goToAdmin()" style="margin-left:10px;">后端管理员界面</button>
+
     <script type="module">
         import { request } from './js/request.js';
         import { getDeviceId } from './js/utils/device.js';
@@ -55,6 +58,11 @@ Copyright (C) 2026 书途视界 All Rights Reserved.
     <script>
         function goToAR() {
             window.location.href = "./ar/index.html";
+        }
+
+        // ====================== 跳转到后端管理员界面 ======================
+        function goToAdmin() {
+            window.location.href = "./pages/后端管理员.html";
         }
     </script>
 </body>
