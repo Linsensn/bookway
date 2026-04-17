@@ -1,0 +1,300 @@
+<!--
+Copyright (C) 2026 书途视界 All Rights Reserved.
+
+@Project : 书途 (BookWay)
+@File    : frontend\ar\simple-ar.html
+@Author  : 孔令哲
+@Date    : 2026-04-17 17:50:27
+@Desc    : AR导航可视化测试模块
+           提供摄像头采集、坐标转换、3D箭头渲染与后端数据对接功能。
+-->
+
+<!DOCTYPE html>
+<html>
+<head>
+    <meta charset="utf-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1, user-scalable=no, viewport-fit=cover">
+    <title>书途 - 3D坐标映射系统</title>
+    <script src="https://cdn.staticfile.org/aframe/1.4.2/aframe.min.js"></script>
+<!--
+@Section : 全局样式定义
+@Usage   : 设置页面布局、摄像头层、AR面板、按钮、提示框样式
+@Notes   : 确保视频层在最下层，AR界面在上层，透明叠加显示
+-->
+    <style>
+        * { margin: 0; padding: 0; overflow: hidden; box-sizing: border-box; }
+
+        /* 摄像头视频层 */
+        #camera-video {
+            position: fixed;
+            top: 0;
+            left: 0;
+            width: 100vw;
+            height: 100vh;
+            object-fit: cover;
+            z-index: 1;
+            transform: translateZ(0);
+        }
+
+        /* AR 场景 */
+        a-scene {
+            position: fixed;
+            top: 0;
+            left: 0;
+            width: 100vw;
+            height: 100vh;
+            z-index: 2;
+            background: transparent !important;
+        }
+
+        .status-bar {
+            position: fixed;
+            top: 10px;
+            left: 10px;
+            right: 10px;
+            background: rgba(0,0,0,0.8);
+            padding: 8px 12px;
+            border-radius: 10px;
+            z-index: 100;
+            font-family: monospace;
+            font-size: 12px;
+            color: #0f0;
+            backdrop-filter: blur(5px);
+            display: flex;
+            justify-content: space-between;
+        }
+
+        .ui-panel {
+            position: fixed;
+            bottom: 20px;
+            left: 20px;
+            right: 20px;
+            background: rgba(0,0,0,0.9);
+            padding: 15px;
+            border-radius: 15px;
+            z-index: 100;
+            font-family: monospace;
+            font-size: 12px;
+            color: #0f0;
+            backdrop-filter: blur(10px);
+            border: 1px solid rgba(0,255,0,0.3);
+            pointer-events: auto;
+        }
+
+        .test-buttons {
+            display: flex;
+            gap: 10px;
+            margin-top: 10px;
+            flex-wrap: wrap;
+        }
+
+        button {
+            background: #ff3366;
+            border: none;
+            color: white;
+            padding: 8px 16px;
+            border-radius: 20px;
+            font-size: 12px;
+            cursor: pointer;
+            font-weight: bold;
+            transition: all 0.2s;
+        }
+
+        button:active {
+            transform: scale(0.95);
+        }
+
+        button.secondary {
+            background: #3366ff;
+        }
+
+        .coord-input {
+            display: flex;
+            gap: 8px;
+            margin-top: 10px;
+            align-items: center;
+        }
+
+        .coord-input input {
+            flex: 1;
+            padding: 8px;
+            border-radius: 8px;
+            border: 1px solid #ff3366;
+            background: rgba(0,0,0,0.8);
+            color: white;
+            font-family: monospace;
+            font-size: 12px;
+        }
+
+        .info-text {
+            font-size: 10px;
+            color: #888;
+            margin-top: 8px;
+            text-align: center;
+        }
+
+        .arrow-indicator {
+            position: fixed;
+            top: 50%;
+            left: 50%;
+            width: 20px;
+            height: 20px;
+            border: 2px solid #ff3366;
+            border-radius: 50%;
+            transform: translate(-50%, -50%);
+            z-index: 99;
+            pointer-events: none;
+            animation: pulse 1s infinite;
+        }
+
+        @keyframes pulse {
+            0% { transform: translate(-50%, -50%) scale(1); opacity: 1; }
+            100% { transform: translate(-50%, -50%) scale(1.5); opacity: 0; }
+        }
+    </style>
+</head>
+<body>
+
+<video id="camera-video" autoplay playsinline muted></video>
+
+<div class="status-bar">
+    <span id="status">🔍 初始化中...</span>
+    <span id="arrowStatus">🏹 等待箭头</span>
+</div>
+
+<div class="ui-panel">
+    <div id="debug" style="margin-bottom: 10px;">
+        ✅ 系统就绪<br>
+        等待坐标数据...
+    </div>
+    
+    <div class="coord-input">
+        <label>X:</label>
+        <input type="number" id="manualX" placeholder="X坐标" value="375">
+        <label>Y:</label>
+        <input type="number" id="manualY" placeholder="Y坐标" value="667">
+        <button id="manualBtn" class="secondary">手动测试</button>
+    </div>
+    
+    <div class="test-buttons">
+        <button id="randomBtn">🎲 随机坐标</button>
+        <button id="centerBtn">🎯 屏幕中心</button>
+        <button id="cornersBtn">🔲 四角测试</button>
+        <button id="resetBtn">🔄 重置箭头</button>
+    </div>
+    
+    <div class="info-text">
+        💡 提示：后端返回的坐标会自动映射到3D空间
+    </div>
+</div>
+
+<div class="arrow-indicator" id="arrowIndicator" style="display: none;"></div>
+<!--
+@Section : AR 渲染场景
+@Usage   : 承载3D箭头、相机、灯光、网格平面
+@Notes   : 基于A-Frame实现WebGL 3D渲染，背景透明
+-->
+<a-scene 
+    vr-mode-ui="enabled: false"
+    renderer="antialias: true; alpha: true;"
+>
+    <a-entity camera id="main-camera" look-controls="enabled: false" position="0 1.6 0"></a-entity>
+    <a-entity id="arrow-container"></a-entity>
+    
+    <a-grid helper="true" position="0 -0.5 0" width="10 depth="10" material="color: #333; opacity: 0.3"></a-grid>
+    
+    <a-entity light="type: ambient; intensity: 0.6"></a-entity>
+    <a-entity light="type: directional; intensity: 0.8" position="2 3 2"></a-entity>
+</a-scene>
+
+<script type="module">
+import { 
+    initArrow, 
+    updateArrow, 
+    startApiPolling, 
+    showScreenIndicator 
+} from './ar-util.js';
+
+const video = document.getElementById('camera-video');
+const statusDiv = document.getElementById('status');
+
+async function startCamera() {
+    try {
+        const stream = await navigator.mediaDevices.getUserMedia({
+            video: { facingMode: 'environment' }
+        });
+        video.srcObject = stream;
+        statusDiv.innerHTML = '✅ 摄像头就绪';
+    } catch (err) {
+        console.error("摄像头错误:", err);
+        statusDiv.innerHTML = '⚠️ 摄像头异常';
+    }
+}
+
+document.addEventListener('DOMContentLoaded', () => {
+    startCamera();
+    
+    const scene = document.querySelector('a-scene');
+    const init = () => {
+        initArrow();
+        setTimeout(() => {
+            startApiPolling();
+            statusDiv.innerHTML = '✅ 系统就绪';
+        }, 500);
+        
+        document.getElementById('randomBtn').onclick = () => {
+            const x = Math.random() * window.innerWidth;
+            const y = Math.random() * window.innerHeight;
+            updateArrow(x, y);
+            showScreenIndicator(x, y);
+            statusDiv.innerHTML = `🧪 随机: (${Math.round(x)}, ${Math.round(y)})`;
+        };
+        
+        document.getElementById('centerBtn').onclick = () => {
+            const x = window.innerWidth / 2;
+            const y = window.innerHeight / 2;
+            updateArrow(x, y);
+            showScreenIndicator(x, y);
+            statusDiv.innerHTML = `🎯 中心: (${Math.round(x)}, ${Math.round(y)})`;
+        };
+        
+        document.getElementById('cornersBtn').onclick = () => {
+            const corners = [
+                { x: 100, y: 100, name: '左上' },
+                { x: window.innerWidth - 100, y: 100, name: '右上' },
+                { x: 100, y: window.innerHeight - 100, name: '左下' },
+                { x: window.innerWidth - 100, y: window.innerHeight - 100, name: '右下' }
+            ];
+            let index = 0;
+            const interval = setInterval(() => {
+                if (index >= corners.length) { clearInterval(interval); return; }
+                const c = corners[index];
+                updateArrow(c.x, c.y);
+                showScreenIndicator(c.x, c.y);
+                statusDiv.innerHTML = `🔲 ${c.name}: (${c.x}, ${c.y})`;
+                index++;
+            }, 1000);
+        };
+        
+        document.getElementById('manualBtn').onclick = () => {
+            const x = parseFloat(document.getElementById('manualX').value);
+            const y = parseFloat(document.getElementById('manualY').value);
+            if (!isNaN(x) && !isNaN(y)) {
+                updateArrow(x, y);
+                showScreenIndicator(x, y);
+                statusDiv.innerHTML = `🎮 手动: (${x}, ${y})`;
+            }
+        };
+        
+        document.getElementById('resetBtn').onclick = () => {
+            updateArrow(window.innerWidth / 2, window.innerHeight / 2);
+            statusDiv.innerHTML = '🔄 已重置到中心';
+        };
+    };
+    
+    scene.hasLoaded ? init() : scene.addEventListener('loaded', init);
+});
+</script>
+
+</body>
+</html>
