@@ -9,10 +9,12 @@ Copyright (C) 2026 书途视界 All Rights Reserved.
 """
 
 import time
+import os
 from contextlib import asynccontextmanager
 from fastapi import FastAPI
 from fastapi.middleware.cors import CORSMiddleware
 from fastapi.exceptions import RequestValidationError
+import onnxruntime as ort
 
 from config.logger_config import setup_logger
 from config.state import MODEL_STATUS
@@ -31,7 +33,7 @@ logger = setup_logger()
 async def lifespan(app: FastAPI):
     """
     管理 FastAPI 全局应用生命周期的异步上下文管理器。
-    负责在应用正式接收外部网络流量前，阻塞性地将高显存消耗的 AI 模型（YOLOv8 视觉定位、PaddleOCR 文本识别、混元 LLM 客户端）加载入驻内存。并在按 Ctrl+C 关闭服务器时，安全拦截关闭信号，执行 GPU 显存释放与数据库断开操作。
+    负责在应用正式接收外部网络流量前，阻塞性地将模型一次性加载入驻物理内存，防止高并发冷启动导致的 OOM。
     
     Args:
         app (FastAPI): 当前运行的 FastAPI 应用实例，可用于将加载好的模型挂载至 app.state 中。
@@ -43,21 +45,38 @@ async def lifespan(app: FastAPI):
         RuntimeError: 当本地 AI 模型权重文件缺失、或 GPU 显存不足(OOM)导致加载失败时，向外抛出致命错误以阻止服务器“带病启动”。
     """
 
-    print("[BookWay 引擎启动] 开始加载 AI 模型权重...")
+    print("[BookWay 引擎启动] 开始将 ONNX 模型加载至物理内存...")
     
-    time.sleep(1) 
-    MODEL_STATUS["yolo"] = True
-    print("YOLO 视觉定位模型加载完毕")
+    try:
+        # 加载 YOLOv8-Nano ONNX 模型并强制使用 CPU 推理引擎
+        base_dir = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
+        yolo_path = os.path.join(base_dir, "algorithm", "weights", "yolov8n-bookway.onnx")
+        if not os.path.exists(yolo_path):
+            raise FileNotFoundError(f"找不到 YOLO 模型权重文件: {yolo_path}")
+            
+        # 挂载到 app.state 全局单例，供所有并发路由复用
+        app.state.yolo_model = ort.InferenceSession(
+            yolo_path, 
+            providers=['CPUExecutionProvider'] # 适配 2C4G 无 GPU 服务器
+        )
+        MODEL_STATUS["yolo"] = True
+        print(f"YOLO 视觉定位模型加载完毕 ({yolo_path})")
 
-    time.sleep(1)
-    MODEL_STATUS["ocr"] = True
-    print("PaddleOCR 文本识别模型加载完毕")
+        # 加载 PaddleOCR 模型
+        # TODO: 后续在这里实例化 PaddleOCR 并挂载到 app.state.ocr_model
+        time.sleep(0.5) 
+        MODEL_STATUS["ocr"] = True
+        print("PaddleOCR 文本识别模型加载完毕")
 
-    time.sleep(0.5)
-    MODEL_STATUS["llm"] = True
-    print("LLM 语义大模型客户端初始化完毕")
-    
-    print("[BookWay 引擎启动] 所有核心组件就绪，开始接收前端请求！")
+        # 初始化 LLM 客户端
+        # TODO: 后续在这里初始化混元大模型的 Client
+        time.sleep(0.5)
+        MODEL_STATUS["llm"] = True
+        print("混元 LLM 客户端初始化完毕")
+        
+    except Exception as e:
+        logger.error(f"模型加载失败，服务器拒绝带病启动: {str(e)}")
+        raise RuntimeError(f"致命错误：模型加载失败 -> {str(e)}")
 
     print("[BookWay 引擎启动] 所有核心组件就绪，开始接收前端请求！")
     
@@ -70,8 +89,10 @@ async def lifespan(app: FastAPI):
     print("=" * 60)
 
     yield  
-    print("[BookWay 引擎关闭] 释放 GPU 显存与数据库连接池...")
-
+    
+    print("[BookWay 引擎关闭] 释放物理内存与数据库连接池...")
+    # 清理模型占用
+    app.state.yolo_model = None
 
 # 初始化 FastAPI 实例
 app = FastAPI(

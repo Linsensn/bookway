@@ -4,80 +4,136 @@ Copyright (C) 2026 书途视界 All Rights Reserved.
 @Project : 书途 (BookWay)
 @File    : backend\routers\cv\recognize.py
 @Author  : 刘欣然
-@Date    : 2026-04-12 00:08:00
-@Desc    : 在此处输入模块功能描述
+@Date    : 2026-04-12 15:49:16
+@Desc    : 视觉目标识别与定位主控路由。
 """
 
-
-from fastapi import APIRouter, UploadFile, File, Header, Form, Depends
 import time
+import cv2
+import numpy as np
+from fastapi import APIRouter, UploadFile, File, Header, Form, Depends, Request
+from sqlalchemy.orm import Session
 
-from schemas.cv import RecognizeResponseData, BookInfo, ARCoordinate, DebugInfo
+from schemas.cv import RecognizeResponseData, BookInfo, SearchLevelEnum
+from schemas.common import ResponseModel
 from utils.response import success
 from utils.exceptions import CustomAPIException, ErrorCode
+from utils.deps import get_db
+from utils.vision_engine import VisionEngine
+
+# TODO: 后续导入检索服务
 
 router = APIRouter(tags=["视觉算法"])
 
-@router.post("/recognize", summary="视觉目标识别与定位")
+@router.post("/recognize", summary="视觉目标识别与定位", response_model=ResponseModel[RecognizeResponseData])
 async def recognize_book(
-    # Header 参数X-Device-ID
-    x_device_id: str = Header(..., alias="X-Device-ID", description="C端设备唯一标识"),
-    
-    # 2. Body 参数 (multipart/form-data)
-    image: UploadFile = File(..., description="前端截取并经过 Laplace 过滤后的视频流帧图片"),
-    client_timestamp: int = Form(0, description="客户端发起请求的时间戳 (毫秒)")
+    request: Request,
+    x_device_id: str = Header(..., alias="X-Device-ID", description="设备ID"),
+    image: UploadFile = File(..., description="1280px 图像流"),
+    client_timestamp: int = Form(0, description="客户端时间戳"),
+    db: Session = Depends(get_db)
 ):
     """
-    接收前端图像流，执行 YOLOv8 裁切、OCR 提取与三级检索，返回图书数据与 AR 坐标。
+    此接口承接前端经过 Laplace 过滤后的图像 Blob 流，在后端依次流经 YOLOv8 裁切、OCR 提取与三级检索树，最终向客户端返回结构化的图书数据与 3D 渲染坐标。
+
+    Args:
+        x_device_id (str): 从请求头中提取的 C 端设备唯一标识，用于后续日志关联和数据分析。
+        image (UploadFile): 前端上传的图像文件，要求经过 Laplace 过滤处理以突出边缘特征，适用于后续的 YOLOv8 定位算法。
+        client_timestamp (int): 从表单数据中提取的客户端发起请求的时间戳（毫秒），用于后端性能监控和时序分析。
+
+    Returns:
+        ResponseModel[RecognizeResponseData]: 包含识别结果列表、处理时间和总书籍数量的标准 API 响应模型。
+
+    Raises:
+        CustomAPIException: 根据后端处理过程中可能出现的各种异常情况，抛出自定义 API 异常，包含特定的错误代码和消息，供前端进行针对性的错误处理和用户提示。
     """
+    
     start_time = time.time()
     
-    # ==========================================
-    # TODO 1: 图像预处理与 YOLOv8 定位
-    # ==========================================
-    # image_bytes = await image.read()
-    # 如果图像过大，抛出异常：
-    # raise CustomAPIException(code=ErrorCode.PAYLOAD_TOO_LARGE)
-    
-    # 如果 YOLO 置信度太低，抛出异常：
-    # raise CustomAPIException(code=ErrorCode.YOLO_CONF_TOO_LOW)
+    # 拦截并预处理图像流
+    try:
+        image_bytes = await image.read()
+        nparr = np.frombuffer(image_bytes, np.uint8)
+        img_1280 = cv2.imdecode(nparr, cv2.IMREAD_COLOR)
+    except Exception as e:
+        raise CustomAPIException(ErrorCode.BUSINESS_PARAM_ERROR)
 
-    # ==========================================
-    # TODO 2: OCR 提取与三级检索树
-    # ==========================================
-    # text = ocr_engine.extract(cropped_image)
-    # 如果 OCR 没提取到文字：
-    # raise CustomAPIException(code=ErrorCode.OCR_TEXT_EMPTY)
-    
-    # ==========================================
-    # TODO 3: 如果全军覆没，存入 pending_books
-    # ==========================================
-    # raise CustomAPIException(code=ErrorCode.TRIPLE_SEARCH_MISS)
+    if img_1280 is None:
+        raise CustomAPIException(ErrorCode.BUSINESS_PARAM_ERROR)
 
-    # 计算后端耗时
+    # 从全局状态池中提取预加载模型
+    if not hasattr(request.app.state, "yolo_model") or request.app.state.yolo_model is None:
+        raise CustomAPIException(ErrorCode.YOLO_SERVER_BUSY)
+    
+    # 实例化轻量级引擎并执行推理
+    yolo_session = request.app.state.yolo_model
+    vision_engine = VisionEngine(session=yolo_session)
+    
+    spine_tensors, ar_raw_list, best_score = vision_engine.run(img_1280, conf_threshold=0.25)
+    
+    # 可视化 YOLO 识别结果，将框画在原图上并保存
+    debug_img = img_1280.copy()  # 复制一份原图，以免污染后续流程
+    img_h, img_w = debug_img.shape[:2]
+
+    for idx, ar in enumerate(ar_raw_list):
+        # 将归一化坐标 (0~1) 还原为实际像素坐标
+        cx = int(ar["normalized_x"] * img_w)
+        cy = int(ar["normalized_y"] * img_h)
+        bw = int(ar["normalized_w"] * img_w)
+        bh = int(ar["normalized_h"] * img_h)
+
+        # 计算左上角和右下角坐标
+        x1 = int(cx - bw / 2)
+        y1 = int(cy - bh / 2)
+        x2 = int(cx + bw / 2)
+        y2 = int(cy + bh / 2)
+
+        # 画矩形框 (颜色为 BGR: 绿色，线宽 2)
+        cv2.rectangle(debug_img, (x1, y1), (x2, y2), (0, 255, 0), 2)
+        
+        # 在框的上方写上序号和置信度 (颜色为 BGR: 红色)
+        label = f"#{idx+1} ({ar['confidence']:.2f})"
+        cv2.putText(debug_img, label, (x1, y1 - 10), cv2.FONT_HERSHEY_SIMPLEX, 0.6, (0, 0, 255), 2)
+
+    #  保存到本地磁盘以供调试验证，后续可删除或改为上传到日志平台
+    debug_save_path = "booktest/yolo_debug_output.jpg"
+    cv2.imwrite(debug_save_path, debug_img)
+    print(f"[Debug] 已将包含 {len(ar_raw_list)} 个书脊的可视化图像保存至: {debug_save_path}")
+
+    if not spine_tensors:
+        raise CustomAPIException(code=ErrorCode.YOLO_CONF_TOO_LOW)
+
+    # TODO: 后续在这里集成 PaddleOCR 与三级检索逻辑
+    # ocr_text = ocr_engine.extract(spine_tensor)
+    # book_entity = triple_stage_search(ocr_text, db)
+    # if not book_entity:
+    #     raise CustomAPIException(code=ErrorCode.TRIPLE_SEARCH_MISS)
+
+    # 组装最终结果数据并响应前端
     process_time_ms = int((time.time() - start_time) * 1000)
-
-    # ==========================================
-    # 4. 组装成功响应数据 (当前为 Mock 数据，供前端联调)
-    # ==========================================
-    data = RecognizeResponseData(
-        book_info=BookInfo(
-            title="深度学习",
-            author="Ian Goodfellow",
-            cover_url="https://img1.doubanio.com/view/subject/l/public/s33984888.jpg",
-            recommendation="这是深度学习领域的经典之作，祝您阅读愉快。"
-        ),
-        ar_coordinate=ARCoordinate(
-            normalized_x=0.45,
-            normalized_y=0.62,
-            distance_est=1.25,
-            confidence=0.89
-        ),
-        debug_info=DebugInfo(
-            search_level="Levenshtein",
-            process_time_ms=process_time_ms
+    
+    result_list = []
+    # 遍历所有识别出来的坐标框，为每一个框生成一份数据
+    for idx, ar in enumerate(ar_raw_list):
+        result_list.append(
+            BookInfo(
+                title=f"测试图书 {idx + 1}", # 暂时用序号区分不同的书
+                author="佚名",
+                cover_url="https://img1.doubanio.com/view/subject/l/public/s33984888.jpg",
+                recommendation="此为多目标识别占位数据",
+                normalized_x=ar["normalized_x"],
+                normalized_y=ar["normalized_y"],
+                normalized_w=ar["normalized_w"],
+                normalized_h=ar["normalized_h"],
+                confidence=ar["confidence"],
+                search_level=SearchLevelEnum.Levenshtein
+            )
         )
-    )
 
-    # 使用我们封装好的 success 方法统一返回格式
-    return success(msg="识别与匹配成功", data=data)
+    data = RecognizeResponseData(
+        result=result_list, 
+        process_time_ms=process_time_ms,
+        total_books=len(result_list)
+    )
+    
+    return success(data=data)

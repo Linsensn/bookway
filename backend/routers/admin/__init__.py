@@ -14,7 +14,7 @@ from fastapi import APIRouter
 from . import auth
 
 # 创建一个专门针对 admin 模块的总 Router
-admin_router = APIRouter(tags=["管理员后台"])
+admin_router = APIRouter()
 
 # 把细分的路由挂载到总路由上
 admin_router.include_router(auth.router)
