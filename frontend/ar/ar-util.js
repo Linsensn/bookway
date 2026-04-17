@@ -6,7 +6,7 @@
  * @Author  : 孔令哲
  * @Date    : 2026-04-17 17:59:05
  * @Desc    : AR 定位与渲染工具库
- *            实现坐标转换、3D箭头管理、后端数据对接
+ *            具体实现坐标转换、3D箭头管理、后端数据对接
  */
 
 
@@ -17,7 +17,7 @@ let isSceneReady = false;
 // API配置
 export const API_CONFIG = {
     url: "https://m1.apifoxmock.com/m1/7939774-7698375-default/cv/recognize",
-    interval: 4000,
+    interval: 3000,
 };
 
 // 创建箭头模型
@@ -86,8 +86,8 @@ export function screenTo3D(screenX, screenY) {
     const depth = k / h;
 
     // 反投影到 3D 坐标
-    const X = nx * depth;
-    const Y = ny * depth + 1.2;  // 保持垂直居中不偏移
+    const X = nx * depth - 0.5;
+    const Y = ny * depth + 1.7;  // 保持垂直居中不偏移
     const Z = -depth;
 
     return { x: X, y: Y, z: Z };
