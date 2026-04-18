@@ -26,6 +26,7 @@ services:
         environment:
             - REDIS_HOST=redis
             - MODEL_PATH=/app/algorithm/weights
+            - PYTHONUNBUFFERED=1
         env_file:
             - .env
         volumes:

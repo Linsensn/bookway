@@ -8,7 +8,9 @@ Copyright (C) 2026 书途视界 All Rights Reserved.
 @Desc    : 视觉目标识别与定位主控路由。
 """
 
+import logging
 import time
+import os
 import cv2
 import numpy as np
 from fastapi import APIRouter, UploadFile, File, Header, Form, Depends, Request
@@ -24,6 +26,7 @@ from utils.vision_engine import VisionEngine
 # TODO: 后续导入检索服务
 
 router = APIRouter(tags=["视觉算法"])
+logger = logging.getLogger(__name__)
 
 @router.post("/recognize", summary="视觉目标识别与定位", response_model=ResponseModel[RecognizeResponseData])
 async def recognize_book(
@@ -96,9 +99,11 @@ async def recognize_book(
         cv2.putText(debug_img, label, (x1, y1 - 10), cv2.FONT_HERSHEY_SIMPLEX, 0.6, (0, 0, 255), 2)
 
     #  保存到本地磁盘以供调试验证，后续可删除或改为上传到日志平台
-    debug_save_path = "booktest/yolo_debug_output.jpg"
-    cv2.imwrite(debug_save_path, debug_img)
-    print(f"[Debug] 已将包含 {len(ar_raw_list)} 个书脊的可视化图像保存至: {debug_save_path}")
+    save_dir = os.path.join(os.path.dirname(__file__), "booktest") # 保存在当前文件夹下的 booktest 子目录中
+    os.makedirs(save_dir, exist_ok=True)
+    debug_save_path = os.path.join(save_dir, "yolo_debug_output.jpg")
+    is_success = cv2.imwrite(debug_save_path, debug_img)
+    print(f"[Debug] 已将可视化图像保存至: {debug_save_path}")
 
     if not spine_tensors:
         raise CustomAPIException(code=ErrorCode.YOLO_CONF_TOO_LOW)

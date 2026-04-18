@@ -22,13 +22,13 @@ class ResponseModel(BaseModel, Generic[T]):
     通过泛型 T 动态约束内层 data 的具体结构，以便 Swagger UI 能够正确推导并生成嵌套的接口文档。
     
     Attributes:
-        code (int): 业务状态码。200 代表绝对成功，1xxxx 代表视觉与业务逻辑异常，2xxxx 代表通信参数异常，3xxxx 代表算力与资源限制异常。
+        code (int): HTTP 状态码。
         success (bool): 快速判断位。提供给前端 Axios 拦截器用于第一时间的成功/失败分发。
         message (str): 业务提示信息。经过脱敏处理，前端可直接将其用于 Toast 弹窗或 UI 引导。
         data (Optional[T]): 业务数据载体。成功时为具体业务数据结构，异常时通常为 null。
     """
     
-    code: int = Field(default=200, description="状态码：200代表成功，1xxxx-3xxxx代表具体业务异常")
+    code: int = Field(default=200, description="HTTP 状态码")
     success: bool = Field(default=True, description="快速判断位：true为成功，false为失败")
     message: str = Field(default="请求成功", description="提示信息：可直接用于前端弹窗或 UI 引导")
     data: Optional[T] = Field(default=None, description="业务数据载体：异常时通常为 null")

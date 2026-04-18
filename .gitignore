@@ -18,6 +18,7 @@ venv/
 
 *.log
 logs/
+booktest/
 
 # 忽略 AI 模型权重文件
 *.pt
