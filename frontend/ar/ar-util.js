@@ -58,7 +58,7 @@ export function createArrowModel() {
 export function initArrow() {
     const container = document.querySelector("#arrow-container");
     if (!container) {
-        console.error("❌ 找不到 arrow-container");
+        console.error(" 找不到 arrow-container");
         return false;
     }
     
@@ -69,7 +69,7 @@ export function initArrow() {
     arrowEntity = createArrowModel();
     container.appendChild(arrowEntity);
     isSceneReady = true;
-    console.log("✅ 箭头已初始化");
+    console.log(" 箭头已初始化");
     return true;
 }
 
@@ -118,19 +118,19 @@ export function updateArrow(screenX, screenY) {
         
         if (debug) {
             debug.innerHTML = 
-                `📱 屏幕坐标: (${Math.round(screenX)}, ${Math.round(screenY)})\n` +
-                `🌍 3D坐标: (${pos.x.toFixed(2)}, ${pos.y.toFixed(2)}, ${pos.z.toFixed(2)})\n` +
-                `📏 2D→3D 视觉追踪模型`;
+                ` 屏幕坐标: (${Math.round(screenX)}, ${Math.round(screenY)})\n` +
+                ` 3D坐标: (${pos.x.toFixed(2)}, ${pos.y.toFixed(2)}, ${pos.z.toFixed(2)})\n` +
+                ` 2D→3D 视觉追踪模型`;
         }
         
         if (arrowStatus) {
-            arrowStatus.innerHTML = `🏹 3D: (${pos.x.toFixed(1)}, ${pos.y.toFixed(1)}, ${pos.z.toFixed(1)})`;
+            arrowStatus.innerHTML = ` 3D: (${pos.x.toFixed(1)}, ${pos.y.toFixed(1)}, ${pos.z.toFixed(1)})`;
         }
         
         return true;
     } catch (e) {
         console.error("更新失败:", e);
-        if (debug) debug.innerText = `❌ 错误: ${e.message}`;
+        if (debug) debug.innerText = ` 错误: ${e.message}`;
         return false;
     }
 }
@@ -149,7 +149,7 @@ export async function fetchData() {
         if (!res.ok) throw new Error(`HTTP ${res.status}`);
         
         const data = await res.json();
-        console.log("📦 后端数据:", data);
+        console.log(" 后端数据:", data);
         
         let screenX = null, screenY = null;
         
@@ -173,14 +173,14 @@ export async function fetchData() {
             screenY >= 0 && screenY <= 720) {
             
             updateArrow(screenX, screenY);
-            statusDiv.innerHTML = `✅ API: (${Math.round(screenX)}, ${Math.round(screenY)})`;
+            statusDiv.innerHTML = ` API: (${Math.round(screenX)}, ${Math.round(screenY)})`;
             setTimeout(() => {
-                statusDiv.innerHTML = '✅ 系统运行中';
+                statusDiv.innerHTML = ' 系统运行中';
             }, 2000);
         }
     } catch (e) {
         console.log("API:", e.message);
-        statusDiv.innerHTML = `⚠️ API: 连接中`;
+        statusDiv.innerHTML = ` API: 连接中`;
     }
 }
 
@@ -188,7 +188,7 @@ export async function fetchData() {
 export function startApiPolling() {
     fetchData();
     setInterval(fetchData, API_CONFIG.interval);
-    console.log(`🔄 API轮询启动，间隔${API_CONFIG.interval}ms`);
+    console.log(` API轮询启动，间隔${API_CONFIG.interval}ms`);
 }
 
 // 显示屏幕指示器

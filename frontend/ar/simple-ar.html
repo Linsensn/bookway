@@ -158,13 +158,13 @@ Copyright (C) 2026 书途视界 All Rights Reserved.
 <video id="camera-video" autoplay playsinline muted></video>
 
 <div class="status-bar">
-    <span id="status">🔍 初始化中...</span>
-    <span id="arrowStatus">🏹 等待箭头</span>
+    <span id="status"> 初始化中...</span>
+    <span id="arrowStatus"> 等待箭头</span>
 </div>
 
 <div class="ui-panel">
     <div id="debug" style="margin-bottom: 10px;">
-        ✅ 系统就绪<br>
+         系统就绪<br>
         等待坐标数据...
     </div>
     
@@ -177,14 +177,14 @@ Copyright (C) 2026 书途视界 All Rights Reserved.
     </div>
     
     <div class="test-buttons">
-        <button id="randomBtn">🎲 随机坐标</button>
-        <button id="centerBtn">🎯 屏幕中心</button>
-        <button id="cornersBtn">🔲 四角测试</button>
-        <button id="resetBtn">🔄 重置箭头</button>
+        <button id="randomBtn"> 随机坐标</button>
+        <button id="centerBtn"> 屏幕中心</button>
+        <button id="cornersBtn"> 四角测试</button>
+        <button id="resetBtn"> 重置箭头</button>
     </div>
     
     <div class="info-text">
-        💡 提示：后端返回的坐标会自动映射到3D空间
+         提示：后端返回的坐标会自动映射到3D空间
     </div>
 </div>
 
@@ -224,10 +224,10 @@ async function startCamera() {
             video: { facingMode: 'environment' }
         });
         video.srcObject = stream;
-        statusDiv.innerHTML = '✅ 摄像头就绪';
+        statusDiv.innerHTML = ' 摄像头就绪';
     } catch (err) {
         console.error("摄像头错误:", err);
-        statusDiv.innerHTML = '⚠️ 摄像头异常';
+        statusDiv.innerHTML = ' 摄像头异常';
     }
 }
 
@@ -239,7 +239,7 @@ document.addEventListener('DOMContentLoaded', () => {
         initArrow();
         setTimeout(() => {
             startApiPolling();
-            statusDiv.innerHTML = '✅ 系统就绪';
+            statusDiv.innerHTML = ' 系统就绪';
         }, 500);
         
         document.getElementById('randomBtn').onclick = () => {
@@ -247,7 +247,7 @@ document.addEventListener('DOMContentLoaded', () => {
             const y = Math.random() * window.innerHeight;
             updateArrow(x, y);
             showScreenIndicator(x, y);
-            statusDiv.innerHTML = `🧪 随机: (${Math.round(x)}, ${Math.round(y)})`;
+            statusDiv.innerHTML = ` 随机: (${Math.round(x)}, ${Math.round(y)})`;
         };
         
         document.getElementById('centerBtn').onclick = () => {
@@ -255,7 +255,7 @@ document.addEventListener('DOMContentLoaded', () => {
             const y = window.innerHeight / 2;
             updateArrow(x, y);
             showScreenIndicator(x, y);
-            statusDiv.innerHTML = `🎯 中心: (${Math.round(x)}, ${Math.round(y)})`;
+            statusDiv.innerHTML = ` 中心: (${Math.round(x)}, ${Math.round(y)})`;
         };
         
         document.getElementById('cornersBtn').onclick = () => {
@@ -271,7 +271,7 @@ document.addEventListener('DOMContentLoaded', () => {
                 const c = corners[index];
                 updateArrow(c.x, c.y);
                 showScreenIndicator(c.x, c.y);
-                statusDiv.innerHTML = `🔲 ${c.name}: (${c.x}, ${c.y})`;
+                statusDiv.innerHTML = ` ${c.name}: (${c.x}, ${c.y})`;
                 index++;
             }, 1000);
         };
@@ -282,13 +282,13 @@ document.addEventListener('DOMContentLoaded', () => {
             if (!isNaN(x) && !isNaN(y)) {
                 updateArrow(x, y);
                 showScreenIndicator(x, y);
-                statusDiv.innerHTML = `🎮 手动: (${x}, ${y})`;
+                statusDiv.innerHTML = ` 手动: (${x}, ${y})`;
             }
         };
         
         document.getElementById('resetBtn').onclick = () => {
             updateArrow(window.innerWidth / 2, window.innerHeight / 2);
-            statusDiv.innerHTML = '🔄 已重置到中心';
+            statusDiv.innerHTML = ' 已重置到中心';
         };
     };
     
