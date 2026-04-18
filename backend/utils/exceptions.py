@@ -23,9 +23,8 @@ class HttpErrMsg:
     """HTTP 错误提示语字典常量。
 
     Attributes:
-        PARAM_INVALID (str): 400 Bad Request 的提示语。
-        PAYLOAD_TOO_LARGE (str): 413 Payload Too Large 的提示语。
-        METHOD_NOT_ALLOW (str): 405 Method Not Allowed 的提示语。
+        LOGIN_FAILED (str): 400 Bad Request 的提示语。
+        ACCOUNT_DISABLED (str): 403 Forbidden 的提示语。
         UNAUTHORIZED (str): 401 Unauthorized 的提示语。
         PERMISSION_DENIED (str): 403 Forbidden 的提示语。
         NOT_FOUND (str): 404 Not Found 的提示语。
@@ -50,6 +49,9 @@ class ErrorCode(int, Enum):
         BUSINESS_PARAM_ERROR (int): 20001, 客户端传参格式错误。
         PAYLOAD_TOO_LARGE (int): 20002, 上传图像二进制流体积过大。
         METHOD_NOT_ALLOW (int): 20003, HTTP 请求方法不支持。
+        ADMIN_NOT_FOUND (int): 20004, 目标管理员不存在。
+        ADMIN_ALREADY_EXISTS (int): 20005, 该用户名已被占用。
+        CANT_DELETE_SELF (int): 20006, 系统禁止删除当前登录的账号。
         LLM_RECOMMEND_BUSY (int): 30001, 大模型个性化推荐服务资源繁忙。
         LLM_VALIDATION_FAILED (int): 30002, 大模型语义校验熔断失效。
         CONCURRENCY_LIMIT (int): 30003, 系统并发限流。
@@ -76,6 +78,7 @@ class ErrorCode(int, Enum):
     ALGORITHM_TIMEOUT_1 = 30004
     ALGORITHM_TIMEOUT_2 = 30005
     SYS_RES_EXHAUSTED = 30006
+    YOLO_SERVER_BUSY = 30007
 
 ERROR_MESSAGES = {
     ErrorCode.FRONT_QUALITY_LOW: "请补光或保持镜头稳定",
@@ -93,7 +96,8 @@ ERROR_MESSAGES = {
     ErrorCode.CONCURRENCY_LIMIT: "当前请求人数较多，请稍候",
     ErrorCode.ALGORITHM_TIMEOUT_1: "识别超时，正在发起重试",
     ErrorCode.ALGORITHM_TIMEOUT_2: "识别困难，尝试降级识别",
-    ErrorCode.SYS_RES_EXHAUSTED: "服务器正忙，请稍后重试"
+    ErrorCode.SYS_RES_EXHAUSTED: "服务器正忙，请稍后重试",
+    ErrorCode.YOLO_SERVER_BUSY: "后端 yolo 引擎尚未初始化完成，请稍后重试"
 }
 
 # 自定义业务异常类
