@@ -3,12 +3,9 @@
  *
  * @Project : 书途 (BookWay)
  * @File    : frontend\ar\ar-util.js
- * @Author  : 孔令哲
- * @Date    : 2026-04-17 17:59:05
- * @Desc    : AR 定位与渲染工具库
- *            具体实现坐标转换、3D箭头管理、后端数据对接
+ * @Author : 孔令哲
+ * @Desc : 2D高亮大箭头·带箭柄·彻底隐藏废弃3D场景
  */
-
 
 // 全局变量
 let arrowEntity = null;
@@ -17,189 +14,169 @@ let isSceneReady = false;
 // API配置
 export const API_CONFIG = {
     url: "https://m1.apifoxmock.com/m1/7939774-7698375-default/cv/recognize",
-    interval: 3000,
+    interval: 1000,
 };
 
-// 创建箭头模型
+// 兼容原有 3D 函数，全部空实现
 export function createArrowModel() {
-    const arrowGroup = document.createElement('a-entity');
-    arrowGroup.setAttribute('id', 'ar-3d-arrow');
-    
-    // 箭头头部（圆锥）
-    const cone = document.createElement('a-entity');
-    cone.setAttribute('geometry', { 
-        primitive: 'cone', 
-        radiusBottom: 0.12, 
-        height: 0.4 
-    });
-    cone.setAttribute('material', { 
-        color: '#ff3366', 
-        emissive: '#ff0000',
-        emissiveIntensity: 0.5
-    });
-    cone.setAttribute('position', '0 0.2 0');
-    arrowGroup.appendChild(cone);
-    
-    // 箭头杆（圆柱）
-    const shaft = document.createElement('a-entity');
-    shaft.setAttribute('geometry', { 
-        primitive: 'cylinder', 
-        radius: 0.04, 
-        height: 0.4 
-    });
-    shaft.setAttribute('material', { color: '#dd5555' });
-    shaft.setAttribute('position', '0 -0.2 0');
-    arrowGroup.appendChild(shaft);
-    
-    return arrowGroup;
+    return document.createElement('a-entity');
 }
 
-// 初始化箭头
 export function initArrow() {
-    const container = document.querySelector("#arrow-container");
-    if (!container) {
-        console.error(" 找不到 arrow-container");
-        return false;
-    }
-    
-    if (arrowEntity) {
-        container.removeChild(arrowEntity);
-    }
-    
-    arrowEntity = createArrowModel();
-    container.appendChild(arrowEntity);
+    // 直接彻底隐藏整个A-Frame 3D场景，永远不会出现多余三角
+    const aScene = document.querySelector('a-scene');
+    if(aScene) aScene.style.display = 'none';
+
     isSceneReady = true;
-    console.log(" 箭头已初始化");
+    console.log("2D 高亮箭头已启动，已永久关闭废弃3D场景");
     return true;
 }
 
-export function screenTo3D(screenX, screenY) {
-    // 固定手机画布
-    const W = 1280;
-    const H = 720
-    // 转为 NDC 标准化坐标
-    const nx = (screenX / W) * 2 - 1;
-    const ny = 1 - (screenY / H) * 2;
-    // 深度估计
-    const h = 0.5;     // 书脊高度比例
-    const k = 0.8;     // 经验系数
-    const depth = k / h;
-
-    // 反投影到 3D 坐标
-    const X = nx * depth - 0.5;
-    const Y = ny * depth + 1.7;  // 保持垂直居中不偏移
-    const Z = -depth;
-
-    return { x: X, y: Y, z: Z };
+export function screenTo3D() {
+    return { x: 0, y: 0, z: 0 };
 }
 
-// 更新箭头位置
-export function updateArrow(screenX, screenY) {
-    const debug = document.getElementById("debug");
-    const arrowStatus = document.getElementById("arrowStatus");
-
-    if (!arrowEntity || !isSceneReady) {
-        if (debug) debug.innerText = "⏳ 等待箭头初始化...";
-        return false;
-    }
-
+// ===========================
+// 大箭头 + 长箭柄 + 超亮霓虹发光
+// ===========================
+export function updateArrow(x, y, isNormalized = false) {
     try {
-        const pos = screenTo3D(screenX, screenY);
-        arrowEntity.setAttribute('position', `${pos.x} ${pos.y} ${pos.z}`);
-        
-        const camera = document.querySelector('#main-camera');
-        if (camera && camera.object3D) {
-            arrowEntity.object3D.lookAt(camera.object3D.position);
-            arrowEntity.object3D.rotateX(Math.PI / 8);
+        const old = document.getElementById('book-arrow');
+        if (old) old.remove();
+        const oldStick = document.getElementById('book-arrow-stick');
+        if (oldStick) oldStick.remove();
+
+        let finalX, finalY;
+        if (isNormalized) {
+            finalX = x * window.innerWidth;
+            finalY = y * window.innerHeight;
+        } else {
+            finalX = x;
+            finalY = y;
         }
-        
-        const scale = 1 + Math.sin(Date.now() * 0.01) * 0.1;
-        arrowEntity.setAttribute('scale', `${scale} ${scale} ${scale}`);
-        
-        if (debug) {
-            debug.innerHTML = 
-                ` 屏幕坐标: (${Math.round(screenX)}, ${Math.round(screenY)})\n` +
-                ` 3D坐标: (${pos.x.toFixed(2)}, ${pos.y.toFixed(2)}, ${pos.z.toFixed(2)})\n` +
-                ` 2D→3D 视觉追踪模型`;
-        }
-        
-        if (arrowStatus) {
-            arrowStatus.innerHTML = ` 3D: (${pos.x.toFixed(1)}, ${pos.y.toFixed(1)}, ${pos.z.toFixed(1)})`;
-        }
-        
+
+        // 箭头头部
+        const arrow = document.createElement('div');
+        arrow.id = 'book-arrow';
+        arrow.style.cssText = `
+            position: fixed;
+            left: ${finalX}px;
+            top: ${finalY}px;
+            width: 0;
+            height: 0;
+            border-left: 22px solid transparent;
+            border-right: 22px solid transparent;
+            border-bottom: 45px solid #ff2255;
+            transform: translate(-50%, calc(-50% - 10px));
+            z-index: 9999;
+            pointer-events: none;
+            filter: drop-shadow(0 0 12px #ff2255) drop-shadow(0 0 25px #ff5588);
+        `;
+
+        // 箭柄
+        const stick = document.createElement('div');
+        stick.id = 'book-arrow-stick';
+        stick.style.cssText = `
+            position: fixed;
+            left: ${finalX}px;
+            top: ${finalY}px;
+            width: 8px;
+            height: 35px;
+            background: #ff2255;
+            border-radius: 4px;
+            transform: translate(-50%, 0);
+            z-index: 9998;
+            pointer-events: none;
+            filter: drop-shadow(0 0 10px #ff2255);
+        `;
+
+        document.body.appendChild(stick);
+        document.body.appendChild(arrow);
         return true;
     } catch (e) {
-        console.error("更新失败:", e);
-        if (debug) debug.innerText = ` 错误: ${e.message}`;
+        console.error("箭头错误:", e);
         return false;
     }
 }
 
-// 获取后端数据
+// 清除所有界面元素
+function clearAllBookBoxes() {
+    document.querySelectorAll('#book-box, #book-arrow, #book-arrow-stick').forEach(el => el.remove());
+}
+
+// =========================== 完整长方形书框 ===========================
+function drawSingleBookBox(book) {
+    const w = window.innerWidth;
+    const h = window.innerHeight;
+
+    const cx = book.normalized_x * w;
+    const cy = book.normalized_y * h;
+    const bw = book.normalized_w * w;
+    const bh = book.normalized_h * h;
+
+    const left = cx - bw / 2;
+    const top = cy - bh / 2;
+
+    const box = document.createElement('div');
+    box.id = 'book-box';
+    box.style.cssText = `
+        position: fixed;
+        left: ${left}px;
+        top: ${top}px;
+        width: ${bw}px;
+        height: ${bh}px;
+        border: 3px solid #ff3366;
+        border-radius: 6px;
+        z-index: 999;
+        pointer-events: none;
+        box-shadow: 0 0 8px #ff3366;
+    `;
+    document.body.appendChild(box);
+}
+
+// 批量绘制所有书架图书
+export function drawBookList(bookList) {
+    clearAllBookBoxes();
+    if (!bookList.length) return;
+
+    bookList.forEach(book => drawSingleBookBox(book));
+
+    const first = bookList[0];
+    updateArrow(first.normalized_x, first.normalized_y, true);
+}
+
+// 请求后端接口
 export async function fetchData() {
     const statusDiv = document.getElementById('status');
-    
+    const debug = document.getElementById("debug");
+
     try {
-        const res = await fetch(API_CONFIG.url, { 
+        const res = await fetch(API_CONFIG.url, {
             method: "POST",
-            headers: { 'Content-Type': 'application/json' },
-            signal: AbortSignal.timeout(5000)
+            headers: { "X-Device-ID": "bookway-test" }
         });
-        
-        if (!res.ok) throw new Error(`HTTP ${res.status}`);
-        
         const data = await res.json();
-        console.log(" 后端数据:", data);
-        
-        let screenX = null, screenY = null;
-        
-        if (data.x !== undefined && data.y !== undefined) {
-            screenX = data.x;
-            screenY = data.y;
-        } else if (data.data && data.data.x !== undefined) {
-            screenX = data.data.x;
-            screenY = data.data.y;
-        } else if (data.coordinates && data.coordinates.x !== undefined) {
-            screenX = data.coordinates.x;
-            screenY = data.coordinates.y;
-        } else if (Array.isArray(data) && data.length >= 2) {
-            screenX = data[0];
-            screenY = data[1];
-        }
-        
-        if (screenX !== null && screenY !== null && 
-            !isNaN(screenX) && !isNaN(screenY) &&
-            screenX >= 0 && screenX <= 1280 &&
-            screenY >= 0 && screenY <= 720) {
-            
-            updateArrow(screenX, screenY);
-            statusDiv.innerHTML = ` API: (${Math.round(screenX)}, ${Math.round(screenY)})`;
-            setTimeout(() => {
-                statusDiv.innerHTML = ' 系统运行中';
-            }, 2000);
+
+        if (data.code === 200 && data.success && data.data?.result) {
+            drawBookList(data.data.result);
+            statusDiv.innerText = `识别到 ${data.data.result.length} 本书`;
+            debug.innerText = "已对准目标书籍";
         }
     } catch (e) {
-        console.log("API:", e.message);
-        statusDiv.innerHTML = ` API: 连接中`;
+        debug.innerText = "接口连接中...";
     }
 }
 
-// 启动API轮询
 export function startApiPolling() {
     fetchData();
     setInterval(fetchData, API_CONFIG.interval);
-    console.log(` API轮询启动，间隔${API_CONFIG.interval}ms`);
 }
 
-// 显示屏幕指示器
 export function showScreenIndicator(x, y) {
-    const indicator = document.getElementById('arrowIndicator');
-    if (!indicator) return;
-    
-    indicator.style.display = 'block';
-    indicator.style.left = x + 'px';
-    indicator.style.top = y + 'px';
-    setTimeout(() => {
-        indicator.style.display = 'none';
-    }, 500);
+    const el = document.getElementById('arrowIndicator');
+    if (el) {
+        el.style.left = x + 'px';
+        el.style.top = y + 'px';
+        el.style.display = 'block';
+    }
 }
