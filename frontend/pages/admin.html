@@ -412,7 +412,7 @@ Copyright (C) 2026 书途视界 All Rights Reserved.
         <div class="content-card">
             <div class="card-title">待确认书库</div>
             <div class="search-bar">
-                <input type="text" class="search-input" id="pendingSearch" placeholder="搜索图书ID/名称/作者/出版社..." oninput="searchPendingBooks()">
+                <input type="text" class="search-input" id="pendingSearch" placeholder="搜索图书ID/名称/作者/出版社..." oninput="searchBooks('pending')">
             </div>
             <div class="table-responsive">
                 <table class="table table-hover table-bordered" id="pendingTable">
@@ -436,7 +436,7 @@ Copyright (C) 2026 书途视界 All Rights Reserved.
         <div class="content-card">
             <div class="card-title">正式书库</div>
             <div class="search-bar">
-                <input type="text" class="search-input" id="officialSearch" placeholder="搜索图书ID/名称/作者/出版社..." oninput="searchOfficialBooks()">
+                <input type="text" class="search-input" id="officialSearch" placeholder="搜索图书ID/名称/作者/出版社..." oninput="searchBooks('official')">
             </div>
             <div class="table-responsive">
                 <table class="table table-hover table-bordered" id="officialTable">
@@ -527,33 +527,25 @@ Copyright (C) 2026 书途视界 All Rights Reserved.
 @Notes   : 数据存储于localStorage，纯前端实现，无需后端
 -->
 <script>
-    //
-    // @Function : initData
-    // @Usage    : 初始化系统基础数据，若localStorage无数据则创建默认数据
-    // @Notes    : 包含待确认书库、正式书库、分类、管理员用户四类数据
-    //
+    // 初始化系统基础数据
     function initData() {
-        // 初始化待确认书库默认数据
         if (!localStorage.getItem('pendingBooks')) {
             localStorage.setItem('pendingBooks', JSON.stringify([
                 { id: 1001, name: 'JavaScript高级程序设计', author: '马特·弗里斯比', publisher: '人民邮电出版社', time: '2024-01-10' },
                 { id: 1002, name: 'HTML5权威指南', author: '美兰', publisher: '清华大学出版社', time: '2024-01-12' }
             ]));
         }
-        // 初始化正式书库默认数据
         if (!localStorage.getItem('officialBooks')) {
             localStorage.setItem('officialBooks', JSON.stringify([
                 { id: 2001, name: 'Python编程：从入门到实践', author: '埃里克·马瑟斯', publisher: '人民邮电出版社', time: '2024-01-01', stock: 50 },
                 { id: 2002, name: 'Java核心技术', author: '凯·S·霍斯特曼', publisher: '机械工业出版社', time: '2024-01-05', stock: 30 }
             ]));
         }
-        // 初始化图书分类默认数据
         if (!localStorage.getItem('categories')) {
             localStorage.setItem('categories', JSON.stringify([
                 { id: 3001, name: '计算机编程', count: 120, time: '2024-01-01' }
             ]));
         }
-        // 初始化管理员用户默认数据（admin默认账号）
         if (!localStorage.getItem('adminUsers')) {
             localStorage.setItem('adminUsers', JSON.stringify([
                 { id: 4001, username: 'admin', password: '123456', role: '超级管理员', time: '2024-01-01' }
@@ -561,21 +553,15 @@ Copyright (C) 2026 书途视界 All Rights Reserved.
         }
     }
 
-    //
-    // @Function : renderPending
-    // @Usage    : 渲染待确认书库表格数据
-    // @Notes    : 从localStorage读取数据，动态生成表格行，空数据显示提示
-    //
+    // 渲染待确认书库
     function renderPending() {
         const list = JSON.parse(localStorage.getItem('pendingBooks') || '[]');
         const tbody = document.getElementById('pendingTbody');
         tbody.innerHTML = '';
-        // 空数据处理
         if (list.length === 0) {
             tbody.innerHTML = '<tr><td colspan="6" class="text-center text-muted py-4">暂无待确认图书</td></tr>';
             return;
         }
-        // 遍历数据生成表格行
         list.forEach(book => {
             const tr = document.createElement('tr');
             tr.innerHTML = `
@@ -590,11 +576,7 @@ Copyright (C) 2026 书途视界 All Rights Reserved.
         });
     }
 
-    //
-    // @Function : renderOfficial
-    // @Usage    : 渲染正式书库表格数据
-    // @Notes    : 包含编辑、删除按钮，绑定对应操作函数
-    //
+    // 渲染正式书库
     function renderOfficial() {
         const list = JSON.parse(localStorage.getItem('officialBooks') || '[]');
         const tbody = document.getElementById('officialTbody');
@@ -617,11 +599,7 @@ Copyright (C) 2026 书途视界 All Rights Reserved.
         });
     }
 
-    //
-    // @Function : renderCategory
-    // @Usage    : 渲染图书分类管理表格数据
-    // @Notes    : 绑定分类编辑按钮，支持分类信息修改
-    //
+    // 渲染图书分类管理
     function renderCategory() {
         const list = JSON.parse(localStorage.getItem('categories') || '[]');
         const tbody = document.getElementById('categoryTbody');
@@ -639,11 +617,7 @@ Copyright (C) 2026 书途视界 All Rights Reserved.
         });
     }
 
-    //
-    // @Function : renderUser
-    // @Usage    : 渲染用户权限管理表格数据
-    // @Notes    : 注册新用户后自动调用，同步最新用户列表
-    //
+    // 渲染用户权限管理
     function renderUser() {
         const list = JSON.parse(localStorage.getItem('adminUsers') || '[]');
         const tbody = document.getElementById('userTbody');
@@ -661,100 +635,65 @@ Copyright (C) 2026 书途视界 All Rights Reserved.
         });
     }
 
-    //
-    // @Function : searchPendingBooks
-    // @Usage    : 待确认书库全字段搜索功能
-    // @Notes    : 支持图书ID、名称、作者、出版社模糊搜索，实时过滤
-    //
-    function searchPendingBooks() {
-        const kw = document.getElementById('pendingSearch').value.toLowerCase().trim();
-        const list = JSON.parse(localStorage.getItem('pendingBooks') || '[]');
-        const tbody = document.getElementById('pendingTbody');
-        tbody.innerHTML = '';
+    // 通用图书搜索函数 
+    function searchBooks(type) {
+        // 1. 根据类型获取数据源、搜索框、表格容器
+        const config = {
+            pending: { storage: 'pendingBooks', input: 'pendingSearch', tbody: 'pendingTbody', cols: 6 },
+            official: { storage: 'officialBooks', input: 'officialSearch', tbody: 'officialTbody', cols: 7 }
+        };
+        const { storage, input, tbody, cols } = config[type];
+        const keyword = document.getElementById(input).value.toLowerCase().trim();
+        const list = JSON.parse(localStorage.getItem(storage) || '[]');
+        const tableBody = document.getElementById(tbody);
+        tableBody.innerHTML = '';
 
-        // 多字段过滤逻辑
+        // 2. 过滤数据
         const filtered = list.filter(book => 
-            book.id.toString().includes(kw) ||
-            book.name.toLowerCase().includes(kw) ||
-            book.author.toLowerCase().includes(kw) ||
-            book.publisher.toLowerCase().includes(kw)
+            book.id.toString().includes(keyword) ||
+            book.name.toLowerCase().includes(keyword) ||
+            book.author.toLowerCase().includes(keyword) ||
+            book.publisher.toLowerCase().includes(keyword)
         );
 
-        // 无匹配结果处理
+        // 3. 无结果提示
         if (filtered.length === 0) {
-            tbody.innerHTML = '<tr><td colspan="6" class="text-center text-muted py-4">未找到匹配的图书</td></tr>';
+            tableBody.innerHTML = `<tr><td colspan="${cols}" class="text-center text-muted py-4">未找到匹配的图书</td></tr>`;
             return;
         }
 
-        // 渲染过滤后的数据
+        // 4. 渲染结果
         filtered.forEach(book => {
             const tr = document.createElement('tr');
-            tr.innerHTML = `
-                <td>${book.id}</td>
-                <td>${book.name}</td>
-                <td>${book.author}</td>
-                <td>${book.publisher}</td>
-                <td>${book.time}</td>
-                <td><button class="btn btn-sm btn-primary" onclick="confirmToOfficial(${book.id})">确认入库</button></td>
-            `;
-            tbody.appendChild(tr);
+            if (type === 'pending') {
+                tr.innerHTML = `
+                    <td>${book.id}</td><td>${book.name}</td><td>${book.author}</td><td>${book.publisher}</td><td>${book.time}</td>
+                    <td><button class="btn btn-sm btn-primary" onclick="confirmToOfficial(${book.id})">确认入库</button></td>
+                `;
+            } else {
+                tr.innerHTML = `
+                    <td>${book.id}</td><td>${book.name}</td><td>${book.author}</td><td>${book.publisher}</td><td>${book.time}</td><td>${book.stock}</td>
+                    <td>
+                        <button class="btn btn-sm btn-warning-custom me-1" onclick="openEditBook(${book.id})">编辑</button>
+                        <button class="btn btn-sm btn-danger" onclick="deleteBook(${book.id})">删除</button>
+                    </td>
+                `;
+            }
+            tableBody.appendChild(tr);
         });
     }
 
-    //
-    // @Function : searchOfficialBooks
-    // @Usage    : 正式书库全字段搜索功能
-    // @Notes    : 逻辑同待确认书库，支持多字段模糊搜索
-    //
-    function searchOfficialBooks() {
-        const kw = document.getElementById('officialSearch').value.toLowerCase().trim();
-        const list = JSON.parse(localStorage.getItem('officialBooks') || '[]');
-        const tbody = document.getElementById('officialTbody');
-        tbody.innerHTML = '';
-
-        const filtered = list.filter(book => 
-            book.id.toString().includes(kw) ||
-            book.name.toLowerCase().includes(kw) ||
-            book.author.toLowerCase().includes(kw) ||
-            book.publisher.toLowerCase().includes(kw)
-        );
-
-        filtered.forEach(book => {
-            const tr = document.createElement('tr');
-            tr.innerHTML = `
-                <td>${book.id}</td>
-                <td>${book.name}</td>
-                <td>${book.author}</td>
-                <td>${book.publisher}</td>
-                <td>${book.time}</td>
-                <td>${book.stock}</td>
-                <td>
-                    <button class="btn btn-sm btn-warning-custom me-1" onclick="openEditBook(${book.id})">编辑</button>
-                    <button class="btn btn-sm btn-danger" onclick="deleteBook(${book.id})">删除</button>
-                </td>
-            `;
-            tbody.appendChild(tr);
-        });
-    }
-
-    //
-    // @Function : confirmToOfficial
-    // @Usage    : 待确认图书确认入库功能
-    // @Notes    : 从待确认书库移除，添加至正式书库，ID自增，默认库存10
-    //
+    // 图书确认入库
     function confirmToOfficial(id) {
         let pending = JSON.parse(localStorage.getItem('pendingBooks'));
         const idx = pending.findIndex(b => b.id === id);
         if (idx === -1) return;
         const book = pending[idx];
-        // 从待确认列表移除
         pending.splice(idx, 1);
         localStorage.setItem('pendingBooks', JSON.stringify(pending));
 
         let official = JSON.parse(localStorage.getItem('officialBooks'));
-        // 计算最大ID，实现ID自增
         const maxId = official.length > 0 ? Math.max(...official.map(b => b.id)) : 2000;
-        // 添加至正式书库
         official.push({
             id: maxId + 1,
             name: book.name,
@@ -765,36 +704,25 @@ Copyright (C) 2026 书途视界 All Rights Reserved.
         });
         localStorage.setItem('officialBooks', JSON.stringify(official));
 
-        // 重新渲染两个书库
         renderPending();
         renderOfficial();
         alert(`《${book.name}》已成功入库正式书库`);
     }
 
-    //
-    // @Function : openEditBook
-    // @Usage    : 打开图书编辑弹窗，回填当前图书信息
-    // @Notes    : 从正式书库数据中查询对应ID的图书，填充表单
-    //
+    // 打开编辑图书弹窗
     function openEditBook(id) {
         const list = JSON.parse(localStorage.getItem('officialBooks'));
         const book = list.find(b => b.id === id);
         if (!book) return;
-        // 回填表单数据
         document.getElementById('editBookId').value = book.id;
         document.getElementById('editBookName').value = book.name;
         document.getElementById('editBookAuthor').value = book.author;
         document.getElementById('editBookPublisher').value = book.publisher;
         document.getElementById('editBookStock').value = book.stock;
-        // 显示弹窗
         document.getElementById('editBookModal').style.display = 'flex';
     }
 
-    //
-    // @Function : saveEditBook
-    // @Usage    : 保存图书编辑修改
-    // @Notes    : 校验数据完整性，更新localStorage，重新渲染表格
-    //
+    // 保存编辑图书
     function saveEditBook() {
         const id = Number(document.getElementById('editBookId').value);
         const name = document.getElementById('editBookName').value.trim();
@@ -802,7 +730,6 @@ Copyright (C) 2026 书途视界 All Rights Reserved.
         const publisher = document.getElementById('editBookPublisher').value.trim();
         const stock = Number(document.getElementById('editBookStock').value);
 
-        // 数据合法性校验
         if (!name || !author || !publisher || stock < 0) {
             alert('请填写完整有效的信息！');
             return;
@@ -810,38 +737,27 @@ Copyright (C) 2026 书途视界 All Rights Reserved.
 
         let list = JSON.parse(localStorage.getItem('officialBooks'));
         const idx = list.findIndex(b => b.id === id);
-        // 更新图书信息
         list[idx] = { ...list[idx], name, author, publisher, stock };
         localStorage.setItem('officialBooks', JSON.stringify(list));
 
-        // 关闭弹窗，重新渲染
         document.getElementById('editBookModal').style.display = 'none';
         renderOfficial();
         alert('图书信息修改成功！');
     }
 
-    //
-    // @Function : deleteBook
-    // @Usage    : 删除正式书库图书
-    // @Notes    : 二次确认提示，防止误删，删除后永久移除
-    //
+    // 删除图书
     function deleteBook(id) {
         const list = JSON.parse(localStorage.getItem('officialBooks'));
         const book = list.find(b => b.id === id);
         if (!confirm(`确定要删除《${book.name}》吗？此操作不可恢复！`)) return;
         
-        // 过滤掉对应ID的图书
         let newList = list.filter(b => b.id !== id);
         localStorage.setItem('officialBooks', JSON.stringify(newList));
         renderOfficial();
         alert('图书删除成功！');
     }
 
-    //
-    // @Function : openEditCategory
-    // @Usage    : 打开分类编辑弹窗，回填当前分类信息
-    // @Notes    : 从分类数据中查询对应ID的分类，填充表单
-    //
+    // 打开编辑分类弹窗
     function openEditCategory(id) {
         const list = JSON.parse(localStorage.getItem('categories'));
         const cat = list.find(c => c.id === id);
@@ -852,11 +768,7 @@ Copyright (C) 2026 书途视界 All Rights Reserved.
         document.getElementById('editCategoryModal').style.display = 'flex';
     }
 
-    //
-    // @Function : saveEditCategory
-    // @Usage    : 保存分类编辑修改
-    // @Notes    : 校验数据，更新localStorage，重新渲染分类列表
-    //
+    // 保存编辑分类
     function saveEditCategory() {
         const id = Number(document.getElementById('editCategoryId').value);
         const name = document.getElementById('editCategoryName').value.trim();
@@ -877,11 +789,7 @@ Copyright (C) 2026 书途视界 All Rights Reserved.
         alert('分类信息修改成功！');
     }
 
-    //
-    // @Function : openEditUser
-    // @Usage    : 打开用户权限编辑弹窗，回填当前用户信息
-    // @Notes    : 用户名只读，仅可修改角色
-    //
+    // 打开编辑用户弹窗
     function openEditUser(id) {
         const list = JSON.parse(localStorage.getItem('adminUsers'));
         const user = list.find(u => u.id === id);
@@ -892,11 +800,7 @@ Copyright (C) 2026 书途视界 All Rights Reserved.
         document.getElementById('editUserModal').style.display = 'flex';
     }
 
-    //
-    // @Function : saveEditUser
-    // @Usage    : 保存用户权限修改
-    // @Notes    : 更新用户角色，重新渲染用户列表
-    //
+    // 保存编辑用户
     function saveEditUser() {
         const id = Number(document.getElementById('editUserId').value);
         const role = document.getElementById('editUserRole').value;
@@ -911,13 +815,8 @@ Copyright (C) 2026 书途视界 All Rights Reserved.
         alert('用户权限修改成功！');
     }
 
-    //
-    // @Section : 登录/注册/退出相关函数
-    // @Usage    : 实现管理员身份认证、账号创建、登录状态管理
-    // @Notes    : 登录状态存储于localStorage，页面刷新自动恢复
-    //
+    // 页面加载初始化
     window.onload = function () {
-        // 页面加载时初始化数据、渲染所有模块、恢复登录状态
         initData();
         renderPending();
         renderOfficial();
@@ -926,11 +825,7 @@ Copyright (C) 2026 书途视界 All Rights Reserved.
         initAuthState();
     };
 
-    //
-    // @Function : initAuthState
-    // @Usage    : 初始化登录状态，根据localStorage显示对应UI
-    // @Notes    : 已登录显示用户名+退出按钮，未登录显示登录/注册按钮
-    //
+    // 初始化登录状态
     function initAuthState() {
         const isLogin = localStorage.getItem('isLogin') === 'true';
         const username = localStorage.getItem('username') || '管理员';
@@ -944,21 +839,13 @@ Copyright (C) 2026 书途视界 All Rights Reserved.
         }
     }
 
-    //
-    // @Function : openAuthModal
-    // @Usage    : 打开登录/注册弹窗
-    // @Notes    : 接收类型参数，切换登录/注册表单
-    //
+    // 打开登录注册弹窗
     function openAuthModal(type) {
         document.getElementById('authModal').style.display = 'flex';
         switchModal(type);
     }
 
-    //
-    // @Function : switchModal
-    // @Usage    : 切换登录/注册表单显示
-    // @Notes    : 控制两个modal-box的显示/隐藏
-    //
+    // 切换登录/注册
     function switchModal(type) {
         if (type === 'login') {
             document.getElementById('loginBox').style.display = 'block';
@@ -969,11 +856,7 @@ Copyright (C) 2026 书途视界 All Rights Reserved.
         }
     }
 
-    //
-    // @Function : handleLogin
-    // @Usage    : 处理管理员登录逻辑
-    // @Notes    : 校验账号密码，匹配成功则存储登录状态，关闭弹窗
-    //
+    // 登录逻辑
     function handleLogin() {
         const username = document.getElementById('loginUsername').value.trim();
         const password = document.getElementById('loginPassword').value.trim();
@@ -981,7 +864,6 @@ Copyright (C) 2026 书途视界 All Rights Reserved.
         const user = users.find(u => u.username === username && u.password === password);
 
         if (user) {
-            // 存储登录状态
             localStorage.setItem('isLogin', 'true');
             localStorage.setItem('username', username);
             initAuthState();
@@ -992,32 +874,24 @@ Copyright (C) 2026 书途视界 All Rights Reserved.
         }
     }
 
-    //
-    // @Function : handleRegister
-    // @Usage    : 处理管理员注册逻辑
-    // @Notes    : 校验账号唯一性、密码一致性，注册后自动刷新用户列表
-    //
+    // 注册逻辑
     function handleRegister() {
         const username = document.getElementById('regUsername').value.trim();
         const pwd = document.getElementById('regPassword').value.trim();
         const cpwd = document.getElementById('regConfirmPwd').value.trim();
 
-        // 基础校验
         if (!username || !pwd || pwd !== cpwd) {
             alert('请填写完整信息，两次密码需一致！');
             return;
         }
 
         const users = JSON.parse(localStorage.getItem('adminUsers') || '[]');
-        // 账号唯一性校验
         if (users.some(u => u.username === username)) {
             alert('该账号已存在！');
             return;
         }
 
-        // 计算最大ID，实现ID自增
         const maxId = users.length > 0 ? Math.max(...users.map(u => u.id)) : 4000;
-        // 创建新用户，默认角色为普通管理员
         users.push({
             id: maxId + 1,
             username: username,
@@ -1027,17 +901,12 @@ Copyright (C) 2026 书途视界 All Rights Reserved.
         });
         localStorage.setItem('adminUsers', JSON.stringify(users));
 
-        // 注册后刷新用户列表
         renderUser();
         alert('注册成功！请登录');
         switchModal('login');
     }
 
-    //
-    // @Function : handleLogout
-    // @Usage    : 处理管理员退出登录逻辑
-    // @Notes    : 清除登录状态，恢复未登录UI
-    //
+    // 退出登录
     function handleLogout() {
         localStorage.removeItem('isLogin');
         localStorage.removeItem('username');
@@ -1045,35 +914,21 @@ Copyright (C) 2026 书途视界 All Rights Reserved.
         alert('已退出登录');
     }
 
-    //
-    // @Function : 导航切换事件绑定
-    // @Usage    : 实现侧边栏导航点击切换页面
-    // @Notes    : 切换导航项激活状态，显示对应内容模块
-    //
+    // 侧边栏导航切换
     document.querySelectorAll('.nav-item').forEach(item => {
         item.addEventListener('click', () => {
-            // 移除所有导航项激活状态
             document.querySelectorAll('.nav-item').forEach(i => i.classList.remove('active'));
-            // 为当前点击项添加激活状态
             item.classList.add('active');
             const target = item.dataset.target;
-            // 隐藏所有内容模块
             document.querySelectorAll('.content-module').forEach(m => m.classList.remove('active'));
-            // 显示对应内容模块
             document.getElementById(target).classList.add('active');
         });
     });
 
-    //
-    // @Function : 弹窗遮罩点击关闭
-    // @Usage    : 实现点击弹窗外部关闭弹窗
-    // @Notes    : 仅当点击遮罩层本身时关闭，避免点击内容区误关
-    //
+    // 点击遮罩关闭弹窗
     document.querySelectorAll('.modal-overlay').forEach(modal => {
         modal.addEventListener('click', (e) => {
-            if (e.target === modal) {
-                modal.style.display = 'none';
-            }
+            if (e.target === modal) modal.style.display = 'none';
         });
     });
 </script>
