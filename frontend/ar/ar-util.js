@@ -3,180 +3,375 @@
  *
  * @Project : 书途 (BookWay)
  * @File    : frontend\ar\ar-util.js
- * @Author : 孔令哲
- * @Desc : 2D高亮大箭头·带箭柄·彻底隐藏废弃3D场景
+ * @Author  : 孔令哲
+ * @Date    : 2026-04-19 23:28:54
+ * @Desc    : AR图书识别核心工具库 - 提供坐标转换、箭头渲染、书框绘制、API通信功能
  */
 
-// 全局变量
-let arrowEntity = null;
-let isSceneReady = false;
+// 全局变量 
+let arrowHead = null;
+let arrowShaft = null;
+let currentBookBoxes = [];
+let pollingInterval = null;
+let deviceId = null;
+let lastBookList = [];
+let videoElement = null;
 
-// API配置
 export const API_CONFIG = {
-    url: "https://m1.apifoxmock.com/m1/7939774-7698375-default/cv/recognize",
-    interval: 1000,
+    url: "http://localhost:8000/api/v1/cv/recognize",
+    interval: 1200,
 };
 
-// 兼容原有 3D 函数，全部空实现
-export function createArrowModel() {
-    return document.createElement('a-entity');
+function getDeviceId() {
+    let id = localStorage.getItem('bookway_device_id');
+    if (!id) {
+        id = 'bookway_' + Date.now() + '_' + Math.random().toString(36).substr(2, 9);
+        localStorage.setItem('bookway_device_id', id);
+    }
+    return id;
 }
 
-export function initArrow() {
-    // 直接彻底隐藏整个A-Frame 3D场景，永远不会出现多余三角
-    const aScene = document.querySelector('a-scene');
-    if(aScene) aScene.style.display = 'none';
-
-    isSceneReady = true;
-    console.log("2D 高亮箭头已启动，已永久关闭废弃3D场景");
-    return true;
+// 正确的坐标转换 
+// 后端坐标是基于 640x640 图像的
+function backendToScreen(normalizedX, normalizedY) {
+    if (!videoElement || !videoElement.videoWidth) {
+        // 降级：直接按屏幕比例
+        return {
+            x: normalizedX * window.innerWidth,
+            y: normalizedY * window.innerHeight
+        };
+    }
+    
+    // 1. 后端坐标 → 后端图像像素坐标 
+    const backendX = normalizedX * 640;
+    const backendY = normalizedY * 640;
+    
+    // 2. 获取原始视频尺寸
+    const videoWidth = videoElement.videoWidth;
+    const videoHeight = videoElement.videoHeight;
+    const cropSize = Math.min(videoWidth, videoHeight);
+    
+    // 3. 裁剪区域
+    const cropX = (videoWidth - cropSize) / 2;
+    const cropY = (videoHeight - cropSize) / 2;
+    
+    // 4. 后端坐标 → 原始视频坐标
+    const videoX = cropX + (backendX / 640) * cropSize;
+    const videoY = cropY + (backendY / 640) * cropSize;
+    
+    // 5. 获取视频在屏幕上的显示区域
+    const videoRect = videoElement.getBoundingClientRect();
+    
+    // 6. 原始视频坐标 → 屏幕坐标
+    const scaleX = videoRect.width / videoWidth;
+    const scaleY = videoRect.height / videoHeight;
+    const scale = Math.max(scaleX, scaleY);
+    
+    // 7. 计算屏幕坐标
+    let screenX = videoRect.left + videoX * scale;
+    let screenY = videoRect.top + videoY * scale;
+    
+    // 8. 边界限制
+    screenX = Math.max(videoRect.left, Math.min(videoRect.right, screenX));
+    screenY = Math.max(videoRect.top, Math.min(videoRect.bottom, screenY));
+    
+    return { x: screenX, y: screenY };
 }
 
-export function screenTo3D() {
-    return { x: 0, y: 0, z: 0 };
+// 监听窗口大小变化
+function setupResizeListener() {
+    let resizeTimer = null;
+    window.addEventListener('resize', () => {
+        if (resizeTimer) clearTimeout(resizeTimer);
+        resizeTimer = setTimeout(() => {
+            console.log('窗口大小改变，重新绘制');
+            if (lastBookList.length > 0) {
+                redrawAllBoxes();
+            }
+        }, 150);
+    });
 }
 
-// ===========================
-// 大箭头 + 长箭柄 + 超亮霓虹发光
-// ===========================
-export function updateArrow(x, y, isNormalized = false) {
-    try {
-        const old = document.getElementById('book-arrow');
-        if (old) old.remove();
-        const oldStick = document.getElementById('book-arrow-stick');
-        if (oldStick) oldStick.remove();
-
-        let finalX, finalY;
-        if (isNormalized) {
-            finalX = x * window.innerWidth;
-            finalY = y * window.innerHeight;
-        } else {
-            finalX = x;
-            finalY = y;
+// 重新绘制所有书框
+function redrawAllBoxes() {
+    if (!lastBookList || lastBookList.length === 0) return;
+    
+    const boxes = document.querySelectorAll('.book-box');
+    boxes.forEach((box, index) => {
+        if (index < lastBookList.length) {
+            const book = lastBookList[index];
+            
+            // 计算四个角在屏幕上的位置
+            const topLeft = backendToScreen(
+                book.normalized_x - book.normalized_w / 2,
+                book.normalized_y - book.normalized_h / 2
+            );
+            const bottomRight = backendToScreen(
+                book.normalized_x + book.normalized_w / 2,
+                book.normalized_y + book.normalized_h / 2
+            );
+            
+            box.style.left = topLeft.x + 'px';
+            box.style.top = topLeft.y + 'px';
+            box.style.width = (bottomRight.x - topLeft.x) + 'px';
+            box.style.height = (bottomRight.y - topLeft.y) + 'px';
+            
+            const label = box.querySelector('div');
+            if (label) {
+                const shortTitle = book.title ? (book.title.length > 10 ? book.title.slice(0, 8) + '..' : book.title) : '?';
+                label.textContent = `${shortTitle} ${Math.round(book.confidence * 100)}%`;
+            }
         }
-
-        // 箭头头部
-        const arrow = document.createElement('div');
-        arrow.id = 'book-arrow';
-        arrow.style.cssText = `
-            position: fixed;
-            left: ${finalX}px;
-            top: ${finalY}px;
-            width: 0;
-            height: 0;
-            border-left: 22px solid transparent;
-            border-right: 22px solid transparent;
-            border-bottom: 45px solid #ff2255;
-            transform: translate(-50%, calc(-50% - 10px));
-            z-index: 9999;
-            pointer-events: none;
-            filter: drop-shadow(0 0 12px #ff2255) drop-shadow(0 0 25px #ff5588);
-        `;
-
-        // 箭柄
-        const stick = document.createElement('div');
-        stick.id = 'book-arrow-stick';
-        stick.style.cssText = `
-            position: fixed;
-            left: ${finalX}px;
-            top: ${finalY}px;
-            width: 8px;
-            height: 35px;
-            background: #ff2255;
-            border-radius: 4px;
-            transform: translate(-50%, 0);
-            z-index: 9998;
-            pointer-events: none;
-            filter: drop-shadow(0 0 10px #ff2255);
-        `;
-
-        document.body.appendChild(stick);
-        document.body.appendChild(arrow);
-        return true;
-    } catch (e) {
-        console.error("箭头错误:", e);
-        return false;
+    });
+    
+    if (lastBookList.length > 0) {
+        const firstBook = lastBookList[0];
+        const screenPos = backendToScreen(firstBook.normalized_x, firstBook.normalized_y);
+        updateArrow(screenPos.x, screenPos.y, false);
     }
 }
 
-// 清除所有界面元素
-function clearAllBookBoxes() {
-    document.querySelectorAll('#book-box, #book-arrow, #book-arrow-stick').forEach(el => el.remove());
+export function initArrow(video) {
+    videoElement = video;
+    deviceId = getDeviceId();
+    setupResizeListener();
+    
+    if (arrowHead) arrowHead.remove();
+    if (arrowShaft) arrowShaft.remove();
+    
+    arrowHead = document.createElement('div');
+    arrowHead.id = 'book-arrow';
+    arrowHead.style.cssText = `
+        position: fixed;
+        left: -100px;
+        top: -100px;
+        width: 0;
+        height: 0;
+        border-left: 18px solid transparent;
+        border-right: 18px solid transparent;
+        border-bottom: 40px solid #ff3366;
+        transform: translate(-50%, -50%);
+        z-index: 9999;
+        pointer-events: none;
+        filter: drop-shadow(0 0 8px #ff3366);
+        display: none;
+    `;
+    document.body.appendChild(arrowHead);
+    
+    arrowShaft = document.createElement('div');
+    arrowShaft.id = 'arrow-shaft';
+    arrowShaft.style.cssText = `
+        position: fixed;
+        left: -100px;
+        top: -100px;
+        width: 5px;
+        height: 35px;
+        background: #ff3366;
+        transform: translate(-50%, 15px);
+        z-index: 9998;
+        pointer-events: none;
+        border-radius: 2px;
+        display: none;
+    `;
+    document.body.appendChild(arrowShaft);
+    
+    console.log(" 箭头系统初始化完成");
+    return true;
 }
 
-// =========================== 完整长方形书框 ===========================
-function drawSingleBookBox(book) {
-    const w = window.innerWidth;
-    const h = window.innerHeight;
+export function updateArrow(x, y, isNormalized = false) {
+    if (!arrowHead || !arrowShaft) return;
+    
+    let screenX, screenY;
+    if (isNormalized) {
+        const pos = backendToScreen(x, y);
+        screenX = pos.x;
+        screenY = pos.y;
+    } else {
+        screenX = x;
+        screenY = y;
+    }
+    
+    screenX = Math.max(20, Math.min(window.innerWidth - 20, screenX));
+    screenY = Math.max(40, Math.min(window.innerHeight - 40, screenY));
+    
+    arrowHead.style.left = screenX + 'px';
+    arrowHead.style.top = screenY + 'px';
+    arrowHead.style.display = 'block';
+    
+    arrowShaft.style.left = screenX + 'px';
+    arrowShaft.style.top = screenY + 'px';
+    arrowShaft.style.display = 'block';
+}
 
-    const cx = book.normalized_x * w;
-    const cy = book.normalized_y * h;
-    const bw = book.normalized_w * w;
-    const bh = book.normalized_h * h;
+export function hideArrow() {
+    if (arrowHead) arrowHead.style.display = 'none';
+    if (arrowShaft) arrowShaft.style.display = 'none';
+}
 
-    const left = cx - bw / 2;
-    const top = cy - bh / 2;
-
+// 绘制书框
+function drawBookBox(book) {
+    // 计算四个角在屏幕上的位置
+    const topLeft = backendToScreen(
+        book.normalized_x - book.normalized_w / 2,
+        book.normalized_y - book.normalized_h / 2
+    );
+    const bottomRight = backendToScreen(
+        book.normalized_x + book.normalized_w / 2,
+        book.normalized_y + book.normalized_h / 2
+    );
+    
     const box = document.createElement('div');
-    box.id = 'book-box';
+    box.className = 'book-box';
     box.style.cssText = `
         position: fixed;
-        left: ${left}px;
-        top: ${top}px;
-        width: ${bw}px;
-        height: ${bh}px;
-        border: 3px solid #ff3366;
-        border-radius: 6px;
-        z-index: 999;
+        left: ${topLeft.x}px;
+        top: ${topLeft.y}px;
+        width: ${bottomRight.x - topLeft.x}px;
+        height: ${bottomRight.y - topLeft.y}px;
+        border: 3px solid #00ff00;
+        border-radius: 4px;
+        z-index: 9997;
         pointer-events: none;
-        box-shadow: 0 0 8px #ff3366;
+        box-shadow: 0 0 10px rgba(0, 255, 0, 0.3);
     `;
-    document.body.appendChild(box);
+    
+    const label = document.createElement('div');
+    label.style.cssText = `
+        position: absolute;
+        bottom: -22px;
+        left: 0;
+        background: rgba(0, 0, 0, 0.7);
+        color: #00ff00;
+        padding: 2px 6px;
+        border-radius: 3px;
+        font-size: 10px;
+        font-family: monospace;
+        white-space: nowrap;
+    `;
+    const shortTitle = book.title ? (book.title.length > 10 ? book.title.slice(0, 8) + '..' : book.title) : '?';
+    label.textContent = `${shortTitle} ${Math.round(book.confidence * 100)}%`;
+    box.appendChild(label);
+    
+    return box;
 }
 
-// 批量绘制所有书架图书
+export function clearAllBookBoxes() {
+    const boxes = document.querySelectorAll('.book-box');
+    boxes.forEach(box => box.remove());
+    currentBookBoxes = [];
+    lastBookList = [];
+    hideArrow();
+}
+
 export function drawBookList(bookList) {
     clearAllBookBoxes();
-    if (!bookList.length) return;
-
-    bookList.forEach(book => drawSingleBookBox(book));
-
-    const first = bookList[0];
-    updateArrow(first.normalized_x, first.normalized_y, true);
+    if (!bookList || bookList.length === 0) {
+        lastBookList = [];
+        return;
+    }
+    
+    lastBookList = JSON.parse(JSON.stringify(bookList));
+    
+    bookList.forEach(book => {
+        const box = drawBookBox(book);
+        document.body.appendChild(box);
+        currentBookBoxes.push(box);
+    });
+    
+    const firstBook = bookList[0];
+    const screenPos = backendToScreen(firstBook.normalized_x, firstBook.normalized_y);
+    updateArrow(screenPos.x, screenPos.y, false);
 }
 
-// 请求后端接口
+async function captureImage(video) {
+    const canvas = document.createElement('canvas');
+    canvas.width = 640;
+    canvas.height = 640;
+    const ctx = canvas.getContext('2d');
+    
+    const videoWidth = video.videoWidth;
+    const videoHeight = video.videoHeight;
+    const size = Math.min(videoWidth, videoHeight);
+    const sx = (videoWidth - size) / 2;
+    const sy = (videoHeight - size) / 2;
+    
+    ctx.drawImage(video, sx, sy, size, size, 0, 0, 640, 640);
+    
+    let quality = 0.75;
+    let blob = await new Promise(resolve => canvas.toBlob(resolve, 'image/jpeg', quality));
+    
+    while (blob.size > 150 * 1024 && quality > 0.5) {
+        quality -= 0.1;
+        blob = await new Promise(resolve => canvas.toBlob(resolve, 'image/jpeg', quality));
+    }
+    
+    return blob;
+}
+
 export async function fetchData() {
-    const statusDiv = document.getElementById('status');
-    const debug = document.getElementById("debug");
-
+    const statusEl = document.getElementById('status');
+    const debugEl = document.getElementById('debug');
+    const video = document.getElementById('camera-video');
+    
+    if (!video || video.readyState < 2 || !video.videoWidth) {
+        if (debugEl) debugEl.innerText = "等待摄像头";
+        return;
+    }
+    
     try {
-        const res = await fetch(API_CONFIG.url, {
-            method: "POST",
-            headers: { "X-Device-ID": "bookway-test" }
+        const imageBlob = await captureImage(video);
+        
+        const formData = new FormData();
+        formData.append('image', imageBlob, 'frame.jpg');
+        formData.append('client_timestamp', Date.now().toString());
+        
+        const response = await fetch(API_CONFIG.url, {
+            method: 'POST',
+            headers: { 'X-Device-ID': deviceId },
+            body: formData
         });
-        const data = await res.json();
-
-        if (data.code === 200 && data.success && data.data?.result) {
-            drawBookList(data.data.result);
-            statusDiv.innerText = `识别到 ${data.data.result.length} 本书`;
-            debug.innerText = "已对准目标书籍";
+        
+        const result = await response.json();
+        
+        if (result.code === 200 && result.success && result.data) {
+            const books = result.data.result || [];
+            
+            if (books.length > 0) {
+                drawBookList(books);
+                if (statusEl) statusEl.innerHTML = `✅ 共${books.length}本`;
+                if (debugEl) debugEl.innerHTML = `${books[0].title?.slice(0, 12) || '?'} ${Math.round(books[0].confidence * 100)}%`;
+            } else {
+                clearAllBookBoxes();
+                if (statusEl) statusEl.innerHTML = " 扫描";
+                if (debugEl) debugEl.innerHTML = "未检测到书籍";
+            }
+        } else if (result.code === 10002) {
+            clearAllBookBoxes();
+            if (statusEl) statusEl.innerHTML = " 靠近";
+            if (debugEl) debugEl.innerHTML = "请靠近书脊";
+        } else {
+            clearAllBookBoxes();
+            if (statusEl) statusEl.innerHTML = " 识别";
+            if (debugEl) debugEl.innerHTML = result.message || "等待识别";
         }
-    } catch (e) {
-        debug.innerText = "接口连接中...";
+        
+    } catch (error) {
+        console.error('请求失败:', error);
+        const debugEl = document.getElementById('debug');
+        if (debugEl) debugEl.innerHTML = "网络异常";
     }
 }
 
 export function startApiPolling() {
+    if (pollingInterval) clearInterval(pollingInterval);
     fetchData();
-    setInterval(fetchData, API_CONFIG.interval);
+    pollingInterval = setInterval(fetchData, API_CONFIG.interval);
 }
 
-export function showScreenIndicator(x, y) {
-    const el = document.getElementById('arrowIndicator');
-    if (el) {
-        el.style.left = x + 'px';
-        el.style.top = y + 'px';
-        el.style.display = 'block';
+export function stopApiPolling() {
+    if (pollingInterval) {
+        clearInterval(pollingInterval);
+        pollingInterval = null;
     }
 }
