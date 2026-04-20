@@ -4,18 +4,18 @@
  * @Project : 书途 (BookWay)
  * @File    : frontend\ar\ar-util.js
  * @Author  : 孔令哲
- * @Date    : 2026-04-19 23:28:54
- * @Desc    : AR图书识别核心工具库 - 提供坐标转换、箭头渲染、书框绘制、API通信功能
+ * @Date    : 2026-04-20 21:20:52
+ * @Desc    : 在此处输入模块功能描述
  */
 
-// 全局变量 
 let arrowHead = null;
 let arrowShaft = null;
-let currentBookBoxes = [];
 let pollingInterval = null;
 let deviceId = null;
 let lastBookList = [];
 let videoElement = null;
+
+const BACKEND_SIZE = 640;
 
 export const API_CONFIG = {
     url: "http://localhost:8000/api/v1/cv/recognize",
@@ -31,114 +31,56 @@ function getDeviceId() {
     return id;
 }
 
-// 正确的坐标转换 
-// 后端坐标是基于 640x640 图像的
+// 全屏精准坐标算法
 function backendToScreen(normalizedX, normalizedY) {
-    if (!videoElement || !videoElement.videoWidth) {
-        // 降级：直接按屏幕比例
-        return {
-            x: normalizedX * window.innerWidth,
-            y: normalizedY * window.innerHeight
-        };
-    }
-    
-    // 后端坐标 → 后端图像像素坐标 
-    const backendX = normalizedX * 640;
-    const backendY = normalizedY * 640;
-    
-    // 获取原始视频尺寸
-    const videoWidth = videoElement.videoWidth;
-    const videoHeight = videoElement.videoHeight;
-    const cropSize = Math.min(videoWidth, videoHeight);
-    
-    // 裁剪区域
-    const cropX = (videoWidth - cropSize) / 2;
-    const cropY = (videoHeight - cropSize) / 2;
-    
-    // 后端坐标 → 原始视频坐标
-    const videoX = cropX + (backendX / 640) * cropSize;
-    const videoY = cropY + (backendY / 640) * cropSize;
-    
-    // 获取视频在屏幕上的显示区域
-    const videoRect = videoElement.getBoundingClientRect();
-    
-    // 原始视频坐标 → 屏幕坐标
-    const scaleX = videoRect.width / videoWidth;
-    const scaleY = videoRect.height / videoHeight;
-    const scale = Math.max(scaleX, scaleY);
-    
-    // 计算屏幕坐标
-    let screenX = videoRect.left + videoX * scale;
-    let screenY = videoRect.top + videoY * scale;
-    
-    // 边界限制
-    screenX = Math.max(videoRect.left, Math.min(videoRect.right, screenX));
-    screenY = Math.max(videoRect.top, Math.min(videoRect.bottom, screenY));
-    
+    if (!videoElement || !videoElement.videoWidth) return { x: 0, y: 0 };
+
+    const videoW = videoElement.videoWidth;
+    const videoH = videoElement.videoHeight;
+    const rect = videoElement.getBoundingClientRect();
+
+    // 后端 640 正方形裁剪区域
+    const cropSize = Math.min(videoW, videoH);
+    const cropX = (videoW - cropSize) / 2;
+    const cropY = (videoH - cropSize) / 2;
+
+    // cover 模式专用缩放
+    const scale = Math.max(rect.width / videoW, rect.height / videoH);
+    const renderW = videoW * scale;
+    const renderH = videoH * scale;
+
+    // cover 模式自动居中偏移补偿
+    const offsetX = (rect.width - renderW) / 2;
+    const offsetY = (rect.height - renderH) / 2;
+
+    // 真实屏幕坐标
+    const vx = cropX + normalizedX * cropSize;
+    const vy = cropY + normalizedY * cropSize;
+    const screenX = rect.left + offsetX + vx * scale;
+    const screenY = rect.top + offsetY + vy * scale;
+
     return { x: screenX, y: screenY };
 }
 
-// 监听窗口大小变化
+// 窗口变化清空重绘
 function setupResizeListener() {
-    let resizeTimer = null;
+    let timer;
     window.addEventListener('resize', () => {
-        if (resizeTimer) clearTimeout(resizeTimer);
-        resizeTimer = setTimeout(() => {
-            console.log('窗口大小改变，重新绘制');
-            if (lastBookList.length > 0) {
-                redrawAllBoxes();
-            }
-        }, 150);
+        clearTimeout(timer);
+        timer = setTimeout(() => {
+            if (lastBookList.length) drawBookList(lastBookList);
+        }, 100);
     });
-}
-
-// 重新绘制所有书框
-function redrawAllBoxes() {
-    if (!lastBookList || lastBookList.length === 0) return;
-    
-    const boxes = document.querySelectorAll('.book-box');
-    boxes.forEach((box, index) => {
-        if (index < lastBookList.length) {
-            const book = lastBookList[index];
-            
-            // 计算四个角在屏幕上的位置
-            const topLeft = backendToScreen(
-                book.normalized_x - book.normalized_w / 2,
-                book.normalized_y - book.normalized_h / 2
-            );
-            const bottomRight = backendToScreen(
-                book.normalized_x + book.normalized_w / 2,
-                book.normalized_y + book.normalized_h / 2
-            );
-            
-            box.style.left = topLeft.x + 'px';
-            box.style.top = topLeft.y + 'px';
-            box.style.width = (bottomRight.x - topLeft.x) + 'px';
-            box.style.height = (bottomRight.y - topLeft.y) + 'px';
-            
-            const label = box.querySelector('div');
-            if (label) {
-                const shortTitle = book.title ? (book.title.length > 10 ? book.title.slice(0, 8) + '..' : book.title) : '?';
-                label.textContent = `${shortTitle} ${Math.round(book.confidence * 100)}%`;
-            }
-        }
-    });
-    
-    if (lastBookList.length > 0) {
-        const firstBook = lastBookList[0];
-        const screenPos = backendToScreen(firstBook.normalized_x, firstBook.normalized_y);
-        updateArrow(screenPos.x, screenPos.y, false);
-    }
 }
 
 export function initArrow(video) {
     videoElement = video;
     deviceId = getDeviceId();
     setupResizeListener();
-    
+
     if (arrowHead) arrowHead.remove();
     if (arrowShaft) arrowShaft.remove();
-    
+
     arrowHead = document.createElement('div');
     arrowHead.id = 'book-arrow';
     arrowHead.style.cssText = `
@@ -157,7 +99,7 @@ export function initArrow(video) {
         display: none;
     `;
     document.body.appendChild(arrowHead);
-    
+
     arrowShaft = document.createElement('div');
     arrowShaft.id = 'arrow-shaft';
     arrowShaft.style.cssText = `
@@ -174,204 +116,158 @@ export function initArrow(video) {
         display: none;
     `;
     document.body.appendChild(arrowShaft);
-    
-    console.log(" 箭头系统初始化完成");
+
+    console.log(" AR 全屏精准系统已启动");
     return true;
 }
 
 export function updateArrow(x, y, isNormalized = false) {
     if (!arrowHead || !arrowShaft) return;
-    
-    let screenX, screenY;
+
+    let sx, sy;
     if (isNormalized) {
         const pos = backendToScreen(x, y);
-        screenX = pos.x;
-        screenY = pos.y;
+        sx = pos.x;
+        sy = pos.y;
     } else {
-        screenX = x;
-        screenY = y;
+        sx = x;
+        sy = y;
     }
-    
-    screenX = Math.max(20, Math.min(window.innerWidth - 20, screenX));
-    screenY = Math.max(40, Math.min(window.innerHeight - 40, screenY));
-    
-    arrowHead.style.left = screenX + 'px';
-    arrowHead.style.top = screenY + 'px';
+
+    arrowHead.style.left = sx + 'px';
+    arrowHead.style.top = sy + 'px';
     arrowHead.style.display = 'block';
-    
-    arrowShaft.style.left = screenX + 'px';
-    arrowShaft.style.top = screenY + 'px';
+
+    arrowShaft.style.left = sx + 'px';
+    arrowShaft.style.top = sy + 'px';
     arrowShaft.style.display = 'block';
 }
 
 export function hideArrow() {
-    if (arrowHead) arrowHead.style.display = 'none';
-    if (arrowShaft) arrowShaft.style.display = 'none';
+    arrowHead.style.display = 'none';
+    arrowShaft.style.display = 'none';
 }
 
-// 绘制书框
 function drawBookBox(book) {
-    // 计算四个角在屏幕上的位置
-    const topLeft = backendToScreen(
+    const tl = backendToScreen(
         book.normalized_x - book.normalized_w / 2,
         book.normalized_y - book.normalized_h / 2
     );
-    const bottomRight = backendToScreen(
+    const br = backendToScreen(
         book.normalized_x + book.normalized_w / 2,
         book.normalized_y + book.normalized_h / 2
     );
-    
+
     const box = document.createElement('div');
     box.className = 'book-box';
     box.style.cssText = `
         position: fixed;
-        left: ${topLeft.x}px;
-        top: ${topLeft.y}px;
-        width: ${bottomRight.x - topLeft.x}px;
-        height: ${bottomRight.y - topLeft.y}px;
+        left: ${tl.x}px;
+        top: ${tl.y}px;
+        width: ${br.x - tl.x}px;
+        height: ${br.y - tl.y}px;
         border: 3px solid #00ff00;
         border-radius: 4px;
         z-index: 9997;
         pointer-events: none;
-        box-shadow: 0 0 10px rgba(0, 255, 0, 0.3);
+        box-shadow: 0 0 10px rgba(0,255,0,0.3);
     `;
-    
+
     const label = document.createElement('div');
     label.style.cssText = `
         position: absolute;
         bottom: -22px;
         left: 0;
-        background: rgba(0, 0, 0, 0.7);
+        background: rgba(0,0,0,0.7);
         color: #00ff00;
         padding: 2px 6px;
         border-radius: 3px;
         font-size: 10px;
-        font-family: monospace;
         white-space: nowrap;
     `;
-    const shortTitle = book.title ? (book.title.length > 10 ? book.title.slice(0, 8) + '..' : book.title) : '?';
-    label.textContent = `${shortTitle} ${Math.round(book.confidence * 100)}%`;
+    const t = book.title || '?';
+    label.textContent = `${t.length>10?t.slice(0,8)+'..':t} ${Math.round(book.confidence*100)}%`;
     box.appendChild(label);
-    
     return box;
 }
 
+// 先清空再重绘
 export function clearAllBookBoxes() {
-    const boxes = document.querySelectorAll('.book-box');
-    boxes.forEach(box => box.remove());
-    currentBookBoxes = [];
+    document.querySelectorAll('.book-box').forEach(b => b.remove());
     lastBookList = [];
     hideArrow();
 }
 
-export function drawBookList(bookList) {
+export function drawBookList(list) {
     clearAllBookBoxes();
-    if (!bookList || bookList.length === 0) {
-        lastBookList = [];
-        return;
-    }
-    
-    lastBookList = JSON.parse(JSON.stringify(bookList));
-    
-    bookList.forEach(book => {
-        const box = drawBookBox(book);
-        document.body.appendChild(box);
-        currentBookBoxes.push(box);
-    });
-    
-    const firstBook = bookList[0];
-    const screenPos = backendToScreen(firstBook.normalized_x, firstBook.normalized_y);
-    updateArrow(screenPos.x, screenPos.y, false);
+    if (!list?.length) return;
+
+    lastBookList = [...list];
+    list.forEach(book => document.body.appendChild(drawBookBox(book)));
+
+    const pos = backendToScreen(list[0].normalized_x, list[0].normalized_y);
+    updateArrow(pos.x, pos.y);
 }
 
+// 严格截取 640×640 居中正方形
 async function captureImage(video) {
     const canvas = document.createElement('canvas');
-    canvas.width = 640;
-    canvas.height = 640;
+    canvas.width = BACKEND_SIZE;
+    canvas.height = BACKEND_SIZE;
     const ctx = canvas.getContext('2d');
-    
-    const videoWidth = video.videoWidth;
-    const videoHeight = video.videoHeight;
-    const size = Math.min(videoWidth, videoHeight);
-    const sx = (videoWidth - size) / 2;
-    const sy = (videoHeight - size) / 2;
-    
+
+    const w = video.videoWidth;
+    const h = video.videoHeight;
+    const size = Math.min(w, h);
+    const sx = (w - size) / 2;
+    const sy = (h - size) / 2;
+
     ctx.drawImage(video, sx, sy, size, size, 0, 0, 640, 640);
-    
-    let quality = 0.75;
-    let blob = await new Promise(resolve => canvas.toBlob(resolve, 'image/jpeg', quality));
-    
-    while (blob.size > 150 * 1024 && quality > 0.5) {
-        quality -= 0.1;
-        blob = await new Promise(resolve => canvas.toBlob(resolve, 'image/jpeg', quality));
-    }
-    
+    let blob = await new Promise(r => canvas.toBlob(r, 'image/jpeg', 0.7));
     return blob;
 }
 
 export async function fetchData() {
-    const statusEl = document.getElementById('status');
-    const debugEl = document.getElementById('debug');
+    const status = document.getElementById('status');
+    const debug = document.getElementById('debug');
     const video = document.getElementById('camera-video');
-    
-    if (!video || video.readyState < 2 || !video.videoWidth) {
-        if (debugEl) debugEl.innerText = "等待摄像头";
-        return;
-    }
-    
+
+    if (video.readyState < 2) { debug.innerText = "等待摄像头"; return; }
+
     try {
-        const imageBlob = await captureImage(video);
-        
-        const formData = new FormData();
-        formData.append('image', imageBlob, 'frame.jpg');
-        formData.append('client_timestamp', Date.now().toString());
-        
-        const response = await fetch(API_CONFIG.url, {
+        const blob = await captureImage(video);
+        const fd = new FormData();
+        fd.append('image', blob);
+        fd.append('client_timestamp', Date.now());
+
+        const res = await fetch(API_CONFIG.url, {
             method: 'POST',
             headers: { 'X-Device-ID': deviceId },
-            body: formData
+            body: fd
         });
-        
-        const result = await response.json();
-        
-        if (result.code === 200 && result.success && result.data) {
-            const books = result.data.result || [];
-            
-            if (books.length > 0) {
-                drawBookList(books);
-                if (statusEl) statusEl.innerHTML = `✅ 共${books.length}本`;
-                if (debugEl) debugEl.innerHTML = `${books[0].title?.slice(0, 12) || '?'} ${Math.round(books[0].confidence * 100)}%`;
-            } else {
-                clearAllBookBoxes();
-                if (statusEl) statusEl.innerHTML = " 扫描";
-                if (debugEl) debugEl.innerHTML = "未检测到书籍";
-            }
-        } else if (result.code === 10002) {
-            clearAllBookBoxes();
-            if (statusEl) statusEl.innerHTML = " 靠近";
-            if (debugEl) debugEl.innerHTML = "请靠近书脊";
+        const data = await res.json();
+
+        if (data.code === 200 && data.data?.result) {
+            drawBookList(data.data.result);
+            status.innerHTML = `✅共${data.data.result.length}本`;
+            debug.innerHTML = `${data.data.result[0].title?.slice(0,12)} ${Math.round(data.data.result[0].confidence*100)}%`;
         } else {
             clearAllBookBoxes();
-            if (statusEl) statusEl.innerHTML = " 识别";
-            if (debugEl) debugEl.innerHTML = result.message || "等待识别";
+            status.innerHTML = "扫描";
+            debug.innerHTML = data.message || "未检测书籍";
         }
-        
-    } catch (error) {
-        console.error('请求失败:', error);
-        const debugEl = document.getElementById('debug');
-        if (debugEl) debugEl.innerHTML = "网络异常";
+    } catch (e) {
+        console.error(e);
+        debug.innerText = "网络异常";
     }
 }
 
 export function startApiPolling() {
-    if (pollingInterval) clearInterval(pollingInterval);
+    clearInterval(pollingInterval);
     fetchData();
     pollingInterval = setInterval(fetchData, API_CONFIG.interval);
 }
 
 export function stopApiPolling() {
-    if (pollingInterval) {
-        clearInterval(pollingInterval);
-        pollingInterval = null;
-    }
+    clearInterval(pollingInterval);
 }
