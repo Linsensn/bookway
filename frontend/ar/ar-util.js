@@ -18,7 +18,7 @@ let videoElement = null;
 const BACKEND_SIZE = 640;
 
 export const API_CONFIG = {
-    url: "http://10.179.208.244:8000/api/v1/cv/recognize",
+    url: "http://localhost:8000/api/v1/cv/recognize",
     interval: 1200,
 };
 
