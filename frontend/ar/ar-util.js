@@ -209,24 +209,32 @@ export function drawBookList(list) {
     updateArrow(pos.x, pos.y);
 }
 
-// 严格截取 640×640 居中正方形
 async function captureImage(video) {
-    const canvas = document.createElement('canvas');
-    canvas.width = BACKEND_SIZE;
-    canvas.height = BACKEND_SIZE;
-    const ctx = canvas.getContext('2d');
+  const canvas = document.createElement('canvas');
+  const ctx = canvas.getContext('2d');
 
-    const w = video.videoWidth;
-    const h = video.videoHeight;
-    const size = Math.min(w, h);
-    const sx = (w - size) / 2;
-    const sy = (h - size) / 2;
+  const w = video.videoWidth;
+  const h = video.videoHeight;
+  const size = Math.min(w, h);
+  const sx = (w - size) / 2;
+  const sy = (h - size) / 2;
 
-    ctx.drawImage(video, sx, sy, size, size, 0, 0, 640, 640);
-    let blob = await new Promise(r => canvas.toBlob(r, 'image/jpeg', 0.7));
-    return blob;
+  // 固定输出 1280
+  canvas.width = 1280;
+  canvas.height = 1280;
+
+  ctx.drawImage(video, sx, sy, size, size, 0, 0, 1280, 1280);
+
+  // 压缩到 ≤150KB
+  let quality = 0.85;
+  let blob;
+  do {
+    blob = await new Promise(r => canvas.toBlob(r, 'image/jpeg', quality));
+    quality -= 0.1;
+  } while (blob.size > 150 * 1024 && quality > 0.3);
+
+  return blob;
 }
-
 export async function fetchData() {
     const status = document.getElementById('status');
     const debug = document.getElementById('debug');
@@ -270,4 +278,4 @@ export function startApiPolling() {
 
 export function stopApiPolling() {
     clearInterval(pollingInterval);
-}
+} 
