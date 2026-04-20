@@ -42,36 +42,36 @@ function backendToScreen(normalizedX, normalizedY) {
         };
     }
     
-    // 1. 后端坐标 → 后端图像像素坐标 
+    // 后端坐标 → 后端图像像素坐标 
     const backendX = normalizedX * 640;
     const backendY = normalizedY * 640;
     
-    // 2. 获取原始视频尺寸
+    // 获取原始视频尺寸
     const videoWidth = videoElement.videoWidth;
     const videoHeight = videoElement.videoHeight;
     const cropSize = Math.min(videoWidth, videoHeight);
     
-    // 3. 裁剪区域
+    // 裁剪区域
     const cropX = (videoWidth - cropSize) / 2;
     const cropY = (videoHeight - cropSize) / 2;
     
-    // 4. 后端坐标 → 原始视频坐标
+    // 后端坐标 → 原始视频坐标
     const videoX = cropX + (backendX / 640) * cropSize;
     const videoY = cropY + (backendY / 640) * cropSize;
     
-    // 5. 获取视频在屏幕上的显示区域
+    // 获取视频在屏幕上的显示区域
     const videoRect = videoElement.getBoundingClientRect();
     
-    // 6. 原始视频坐标 → 屏幕坐标
+    // 原始视频坐标 → 屏幕坐标
     const scaleX = videoRect.width / videoWidth;
     const scaleY = videoRect.height / videoHeight;
     const scale = Math.max(scaleX, scaleY);
     
-    // 7. 计算屏幕坐标
+    // 计算屏幕坐标
     let screenX = videoRect.left + videoX * scale;
     let screenY = videoRect.top + videoY * scale;
     
-    // 8. 边界限制
+    // 边界限制
     screenX = Math.max(videoRect.left, Math.min(videoRect.right, screenX));
     screenY = Math.max(videoRect.top, Math.min(videoRect.bottom, screenY));
     
