@@ -4,152 +4,212 @@ Copyright (C) 2026 书途视界 All Rights Reserved.
 @Project : 书途 (BookWay)
 @File    : frontend\ar\simple-ar.html
 @Author  : 孔令哲
-@Date    : 2026-04-17 17:50:27
-@Desc    : AR导航可视化测试模块
-           提供摄像头采集、坐标转换、3D箭头渲染与后端数据对接功能。
+@Date    : 2026-04-20 21:26:44
+@Desc    : 增加了前端响应式设计，以及AR图书识别与可视化导航
 -->
 
 <!DOCTYPE html>
-<html>
+<html lang="zh-CN">
 <head>
-    <meta charset="utf-8">
-    <meta name="viewport" content="width=device-width, initial-scale=1, user-scalable=no, viewport-fit=cover">
-    <title>书途 - 3D坐标映射系统</title>
-    <script src="https://cdn.staticfile.org/aframe/1.4.2/aframe.min.js"></script>
-<!--
-@Section : 全局样式定义
-@Usage   : 设置页面布局、摄像头层、AR面板、按钮、提示框样式
-@Notes   : 确保视频层在最下层，AR界面在上层，透明叠加显示
--->
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0, user-scalable=no, viewport-fit=cover">
+    <meta http-equiv="Cache-Control" content="no-cache, no-store, must-revalidate">
+    <meta http-equiv="Pragma" content="no-cache">
+    <meta http-equiv="Expires" content="0">
+    <title>书途AR - 智能图书识别</title>
+    
     <style>
-        * { margin: 0; padding: 0; overflow: hidden; box-sizing: border-box; }
-
-        /* 摄像头视频层 */
+        * {
+            margin: 0;
+            padding: 0;
+            box-sizing: border-box;
+            user-select: none;
+            -webkit-tap-highlight-color: transparent;
+        }
+        
+        body {
+            width: 100vw;
+            height: 100vh;
+            overflow: hidden;
+            background: #000;
+            font-family: -apple-system, BlinkMacSystemFont, 'Segoe UI', monospace;
+        }
+        
+        /* 摄像头全屏 */
         #camera-video {
             position: fixed;
             top: 0;
             left: 0;
-            width: 100vw;
-            height: 100vh;
-            object-fit: cover;
+            width: 100%;
+            height: 100%;
+            object-fit: cover !important;  /* 改回 cover */
             z-index: 1;
-            transform: translateZ(0);
         }
-
-        /* AR 场景 */
-        a-scene {
+        
+        /* 安全区适配  */
+        /* 顶部状态栏 */
+        .status-bar {
             position: fixed;
             top: 0;
             left: 0;
-            width: 100vw;
-            height: 100vh;
-            z-index: 2;
-            background: transparent !important;
-        }
-
-        .status-bar {
-            position: fixed;
-            top: 10px;
-            left: 10px;
-            right: 10px;
-            background: rgba(0,0,0,0.8);
-            padding: 8px 12px;
-            border-radius: 10px;
+            right: 0;
+            padding-top: env(safe-area-inset-top, 6px);
+            padding-bottom: 6px;
+            padding-left: 4vw;
+            padding-right: 4vw;
+            background: rgba(0, 0, 0, 0.55);
+            backdrop-filter: blur(8px);
             z-index: 100;
-            font-family: monospace;
-            font-size: 12px;
-            color: #0f0;
-            backdrop-filter: blur(5px);
             display: flex;
             justify-content: space-between;
+            align-items: center;
+            font-size: clamp(11px, 3vw, 14px);
+            border-bottom: 1px solid rgba(255, 51, 102, 0.3);
         }
-
-        .ui-panel {
-            position: fixed;
-            bottom: 20px;
-            left: 20px;
-            right: 20px;
-            background: rgba(0,0,0,0.9);
-            padding: 15px;
-            border-radius: 15px;
-            z-index: 100;
-            font-family: monospace;
-            font-size: 12px;
+        
+        .status-text {
             color: #0f0;
-            backdrop-filter: blur(10px);
-            border: 1px solid rgba(0,255,0,0.3);
-            pointer-events: auto;
+            font-weight: 500;
         }
-
-        .test-buttons {
-            display: flex;
-            gap: 10px;
-            margin-top: 10px;
-            flex-wrap: wrap;
-        }
-
-        button {
+        
+        .status-badge {
             background: #ff3366;
-            border: none;
             color: white;
-            padding: 8px 16px;
-            border-radius: 20px;
-            font-size: 12px;
-            cursor: pointer;
+            padding: 0.6vh 1.8vw;
+            border-radius: 0.8vw;
+            font-size: clamp(9px, 2.5vw, 12px);
             font-weight: bold;
-            transition: all 0.2s;
         }
-
+        
+        /* 底部控制条 */
+        .control-bar {
+            position: fixed;
+            left: 50%;
+            transform: translateX(-50%);
+            bottom: env(safe-area-inset-bottom, 6px);
+            width: 94vw;
+            background: rgba(0, 0, 0, 0.8);
+            backdrop-filter: blur(12px);
+            padding: 1.8vw 2vw;
+            border-radius: 3vw;
+            z-index: 100;
+            display: flex;
+            gap: 2vw;
+            align-items: center;
+            flex-wrap: wrap;
+            border: 1px solid rgba(255, 51, 102, 0.4);
+        }
+        
+        .debug-text {
+            flex: 1;
+            font-size: clamp(9px, 2.8vw, 12px);
+            color: #ff3366;
+            font-family: monospace;
+            white-space: nowrap;
+            overflow: hidden;
+            text-overflow: ellipsis;
+            min-width: 20vw;
+        }
+        
+        button {
+            padding: 1.8vw 3.2vw;
+            border: none;
+            border-radius: 2vw;
+            font-size: clamp(10px, 3vw, 14px);
+            font-weight: 600;
+            cursor: pointer;
+            transition: all 0.2s ease;
+            background: #ff3366;
+            color: white;
+            white-space: nowrap;
+        }
+        
         button:active {
             transform: scale(0.95);
+            opacity: 0.8;
         }
-
+        
         button.secondary {
             background: #3366ff;
         }
-
-        .coord-input {
+        
+        button.clear {
+            background: #666;
+        }
+        
+        .coord-group {
             display: flex;
-            gap: 8px;
-            margin-top: 10px;
+            gap: 1vw;
             align-items: center;
+            background: rgba(0, 0, 0, 0.5);
+            padding: 1vw 2vw;
+            border-radius: 2vw;
         }
-
-        .coord-input input {
-            flex: 1;
-            padding: 8px;
-            border-radius: 8px;
+        
+        .coord-group input {
+            width: 12vw;
+            padding: 1vw 2vw;
+            background: rgba(0, 0, 0, 0.8);
             border: 1px solid #ff3366;
-            background: rgba(0,0,0,0.8);
+            border-radius: 1.5vw;
             color: white;
-            font-family: monospace;
-            font-size: 12px;
-        }
-
-        .info-text {
-            font-size: 10px;
-            color: #888;
-            margin-top: 8px;
+            font-size: clamp(9px, 2.8vw, 12px);
             text-align: center;
         }
-
-        .arrow-indicator {
+        
+        .coord-group label {
+            color: #ff3366;
+            font-size: clamp(9px, 2.8vw, 12px);
+            font-weight: bold;
+        }
+        
+        /* 横屏提示 */
+        .landscape-hint {
             position: fixed;
-            top: 50%;
-            left: 50%;
-            width: 20px;
-            height: 20px;
-            border: 2px solid #ff3366;
-            border-radius: 50%;
-            transform: translate(-50%, -50%);
-            z-index: 99;
-            pointer-events: none;
-            animation: pulse 1s infinite;
+            top: 0;
+            left: 0;
+            width: 100%;
+            height: 100%;
+            background: rgba(0, 0, 0, 0.95);
+            z-index: 10000;
+            display: none;
+            flex-direction: column;
+            align-items: center;
+            justify-content: center;
+            color: white;
+            font-size: clamp(14px, 5vw, 20px);
+            text-align: center;
+            padding: 20px;
+        }
+        
+        /* 书框动画 */
+        @keyframes boxPulse {
+            0% {
+                opacity: 0;
+                transform: scale(0.95);
+            }
+            100% {
+                opacity: 1;
+                transform: scale(1);
+            }
         }
 
-        @keyframes pulse {
-            0% { transform: translate(-50%, -50%) scale(1); opacity: 1; }
-            100% { transform: translate(-50%, -50%) scale(1.5); opacity: 0; }
+        /* 多端断点适配 */
+        /* 小屏手机 */
+        @media (max-width: 374px) and (orientation: portrait) {
+            .control-bar { gap: 1vw; padding: 1.2vw 1.6vw; }
+            button { padding: 1.2vw 2.4vw; }
+        }
+
+        /* 平板竖屏 */
+        @media (min-width: 768px) and (max-width: 1023px) and (orientation: portrait) {
+            .control-bar { width: 80vw; border-radius: 2vw; }
+        }
+
+        /* 平板横屏 & PC */
+        @media (min-width: 1024px) {
+            .control-bar { width: 60vw; }
+            .status-bar { padding-left: 2vw; padding-right: 2vw; }
         }
     </style>
 </head>
@@ -158,122 +218,120 @@ Copyright (C) 2026 书途视界 All Rights Reserved.
 <video id="camera-video" autoplay playsinline muted></video>
 
 <div class="status-bar">
-    <span id="status">🔍 初始化中...</span>
-    <span id="arrowStatus">🏹 等待箭头</span>
+    <span class="status-text" id="status">初始化</span>
+    <span class="status-badge">书途AR</span>
 </div>
 
-<div class="ui-panel">
-    <div id="debug" style="margin-bottom: 10px;">
-        ✅ 系统就绪<br>
-        等待坐标数据...
-    </div>
-    
-    <div class="coord-input">
-        <label>X:</label>
-        <input type="number" id="manualX" placeholder="X坐标" value="375">
-        <label>Y:</label>
-        <input type="number" id="manualY" placeholder="Y坐标" value="667">
-        <button id="manualBtn" class="secondary">手动测试</button>
-    </div>
-    
-    <div class="test-buttons">
-        <button id="randomBtn">🎲 随机坐标</button>
-        <button id="centerBtn">🎯 屏幕中心</button>
-        <button id="cornersBtn">🔲 四角测试</button>
-        <button id="resetBtn">🔄 重置箭头</button>
-    </div>
-    
-    <div class="info-text">
-        💡 提示：后端返回的坐标会自动映射到3D空间
+<div class="control-bar">
+    <div class="debug-text" id="debug">就绪</div>
+    <button id="centerBtn" class="secondary">中心</button>
+    <button id="randomBtn">随机</button>
+    <button id="clearBtn" class="clear">清除</button>
+    <div class="coord-group">
+        <label>X</label>
+        <input type="number" id="manualX" value="375" step="1">
+        <label>Y</label>
+        <input type="number" id="manualY" value="667" step="1">
+        <button id="manualBtn">→</button>
     </div>
 </div>
 
-<div class="arrow-indicator" id="arrowIndicator" style="display: none;"></div>
-<!--
-@Section : AR 渲染场景
-@Usage   : 承载3D箭头、相机、灯光、网格平面
-@Notes   : 基于A-Frame实现WebGL 3D渲染，背景透明
--->
-<a-scene 
-    vr-mode-ui="enabled: false"
-    renderer="antialias: true; alpha: true;"
->
-    <a-entity camera id="main-camera" look-controls="enabled: false" position="0 1.6 0"></a-entity>
-    <a-entity id="arrow-container"></a-entity>
-    
-    <a-grid helper="true" position="0 -0.5 0" width="10 depth="10" material="color: #333; opacity: 0.3"></a-grid>
-    
-    <a-entity light="type: ambient; intensity: 0.6"></a-entity>
-    <a-entity light="type: directional; intensity: 0.8" position="2 3 2"></a-entity>
-</a-scene>
+<div class="landscape-hint" id="landscapeHint">
+     请将手机竖屏使用
+</div>
 
 <script type="module">
-import { 
-    initArrow, 
-    updateArrow, 
-    startApiPolling, 
-    showScreenIndicator 
-} from './ar-util.js';
-
-const video = document.getElementById('camera-video');
-const statusDiv = document.getElementById('status');
-
-async function startCamera() {
-    try {
-        const stream = await navigator.mediaDevices.getUserMedia({
-            video: { facingMode: 'environment' }
-        });
-        video.srcObject = stream;
-        statusDiv.innerHTML = '✅ 摄像头就绪';
-    } catch (err) {
-        console.error("摄像头错误:", err);
-        statusDiv.innerHTML = '⚠️ 摄像头异常';
-    }
-}
-
-document.addEventListener('DOMContentLoaded', () => {
-    startCamera();
+    import { 
+        initArrow, 
+        updateArrow, 
+        startApiPolling,
+        stopApiPolling,
+        clearAllBookBoxes
+    } from './ar-util.js';
     
-    const scene = document.querySelector('a-scene');
-    const init = () => {
-        initArrow();
-        setTimeout(() => {
-            startApiPolling();
-            statusDiv.innerHTML = '✅ 系统就绪';
-        }, 500);
+    const video = document.getElementById('camera-video');
+    const statusDiv = document.getElementById('status');
+    const debugDiv = document.getElementById('debug');
+    const landscapeHint = document.getElementById('landscapeHint');
+    
+    let currentStream = null;
+
+    // 竖屏锁定
+    async function lockPortrait() {
+        try {
+            if (screen.orientation && screen.orientation.lock) {
+                await screen.orientation.lock("portrait");
+                console.log(" 竖屏锁定成功");
+            }
+        } catch (e) {
+            console.log(" 不支持锁屏，将使用提示模式");
+        }
+    }
+
+    // 检查方向
+    function checkOrientation() {
+        const isLandscape = window.innerWidth > window.innerHeight;
+        landscapeHint.style.display = isLandscape ? "flex" : "none";
+    }
+    
+    // 启动摄像头
+    async function startCamera() {
+        try {
+            if (currentStream) {
+                currentStream.getTracks().forEach(track => track.stop());
+            }
+            
+            const constraints = {
+                video: { facingMode: 'environment', width: 1920, height: 1080 }
+            };
+            
+            const stream = await navigator.mediaDevices.getUserMedia(constraints);
+            currentStream = stream;
+            video.srcObject = stream;
+            
+            await new Promise(resolve => {
+                video.onloadedmetadata = () => {
+                    video.play();
+                    resolve();
+                };
+            });
+            
+            statusDiv.innerHTML = ' 就绪';
+            debugDiv.innerHTML = ' 识别中';
+            return true;
+        } catch (error) {
+            console.error('摄像头启动失败:', error);
+            statusDiv.innerHTML = ' 无权限';
+            debugDiv.innerHTML = '请允许摄像头权限';
+            return false;
+        }
+    }
+    
+    // 绑定按钮
+    function bindTestButtons() {
+        document.getElementById('centerBtn').onclick = () => {
+            const x = window.innerWidth / 2;
+            const y = window.innerHeight / 2;
+            updateArrow(x, y);
+            debugDiv.innerHTML = `中心 ${Math.round(x)},${Math.round(y)}`;
+            statusDiv.innerHTML = ' 中心';
+            setTimeout(() => statusDiv.innerHTML = ' 就绪', 1500);
+        };
         
         document.getElementById('randomBtn').onclick = () => {
             const x = Math.random() * window.innerWidth;
             const y = Math.random() * window.innerHeight;
             updateArrow(x, y);
-            showScreenIndicator(x, y);
-            statusDiv.innerHTML = `🧪 随机: (${Math.round(x)}, ${Math.round(y)})`;
+            debugDiv.innerHTML = `随机 ${Math.round(x)},${Math.round(y)}`;
+            statusDiv.innerHTML = ' 随机';
+            setTimeout(() => statusDiv.innerHTML = ' 就绪', 1500);
         };
         
-        document.getElementById('centerBtn').onclick = () => {
-            const x = window.innerWidth / 2;
-            const y = window.innerHeight / 2;
-            updateArrow(x, y);
-            showScreenIndicator(x, y);
-            statusDiv.innerHTML = `🎯 中心: (${Math.round(x)}, ${Math.round(y)})`;
-        };
-        
-        document.getElementById('cornersBtn').onclick = () => {
-            const corners = [
-                { x: 100, y: 100, name: '左上' },
-                { x: window.innerWidth - 100, y: 100, name: '右上' },
-                { x: 100, y: window.innerHeight - 100, name: '左下' },
-                { x: window.innerWidth - 100, y: window.innerHeight - 100, name: '右下' }
-            ];
-            let index = 0;
-            const interval = setInterval(() => {
-                if (index >= corners.length) { clearInterval(interval); return; }
-                const c = corners[index];
-                updateArrow(c.x, c.y);
-                showScreenIndicator(c.x, c.y);
-                statusDiv.innerHTML = `🔲 ${c.name}: (${c.x}, ${c.y})`;
-                index++;
-            }, 1000);
+        document.getElementById('clearBtn').onclick = () => {
+            clearAllBookBoxes();
+            debugDiv.innerHTML = '已清除';
+            statusDiv.innerHTML = ' 清除';
+            setTimeout(() => statusDiv.innerHTML = ' 就绪', 1500);
         };
         
         document.getElementById('manualBtn').onclick = () => {
@@ -281,19 +339,38 @@ document.addEventListener('DOMContentLoaded', () => {
             const y = parseFloat(document.getElementById('manualY').value);
             if (!isNaN(x) && !isNaN(y)) {
                 updateArrow(x, y);
-                showScreenIndicator(x, y);
-                statusDiv.innerHTML = `🎮 手动: (${x}, ${y})`;
+                debugDiv.innerHTML = `手动 ${x},${y}`;
+                statusDiv.innerHTML = ' 手动';
+                setTimeout(() => statusDiv.innerHTML = ' 就绪', 1500);
             }
         };
-        
-        document.getElementById('resetBtn').onclick = () => {
-            updateArrow(window.innerWidth / 2, window.innerHeight / 2);
-            statusDiv.innerHTML = '🔄 已重置到中心';
-        };
-    };
+    }
     
-    scene.hasLoaded ? init() : scene.addEventListener('loaded', init);
-});
+    // 初始化
+    async function init() {
+        await lockPortrait();
+        checkOrientation();
+        window.addEventListener('resize', checkOrientation);
+        window.addEventListener('orientationchange', checkOrientation);
+        
+        initArrow(video);
+        bindTestButtons();
+        
+        const cameraReady = await startCamera();
+        if (cameraReady) {
+            setTimeout(() => {
+                startApiPolling();
+                statusDiv.innerHTML = ' 识别中';
+            }, 1000);
+        }
+    }
+    
+    window.addEventListener('beforeunload', () => {
+        stopApiPolling();
+        if (currentStream) currentStream.getTracks().forEach(t => t.stop());
+    });
+    
+    init();
 </script>
 
 </body>
