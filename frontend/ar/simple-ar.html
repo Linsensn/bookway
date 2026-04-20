@@ -4,7 +4,7 @@ Copyright (C) 2026 书途视界 All Rights Reserved.
 @Project : 书途 (BookWay)
 @File    : frontend\ar\simple-ar.html
 @Author  : 孔令哲
-@Date    : 2026-04-19 23:26:44
+@Date    : 2026-04-20 21:26:44
 @Desc    : 增加了前端响应式设计，以及AR图书识别与可视化导航
 -->
 
@@ -42,25 +42,28 @@ Copyright (C) 2026 书途视界 All Rights Reserved.
             left: 0;
             width: 100%;
             height: 100%;
-            object-fit: cover;
+            object-fit: cover !important;  /* 改回 cover */
             z-index: 1;
         }
         
+        /* 安全区适配  */
         /* 顶部状态栏 */
         .status-bar {
             position: fixed;
             top: 0;
             left: 0;
             right: 0;
+            padding-top: env(safe-area-inset-top, 6px);
+            padding-bottom: 6px;
+            padding-left: 4vw;
+            padding-right: 4vw;
             background: rgba(0, 0, 0, 0.55);
             backdrop-filter: blur(8px);
-            padding: 6px 12px;
             z-index: 100;
             display: flex;
             justify-content: space-between;
             align-items: center;
-            font-size: 11px;
-            font-family: monospace;
+            font-size: clamp(11px, 3vw, 14px);
             border-bottom: 1px solid rgba(255, 51, 102, 0.3);
         }
         
@@ -72,25 +75,26 @@ Copyright (C) 2026 书途视界 All Rights Reserved.
         .status-badge {
             background: #ff3366;
             color: white;
-            padding: 2px 6px;
-            border-radius: 4px;
-            font-size: 9px;
+            padding: 0.6vh 1.8vw;
+            border-radius: 0.8vw;
+            font-size: clamp(9px, 2.5vw, 12px);
             font-weight: bold;
         }
         
         /* 底部控制条 */
         .control-bar {
             position: fixed;
-            bottom: 6px;
-            left: 6px;
-            right: 6px;
+            left: 50%;
+            transform: translateX(-50%);
+            bottom: env(safe-area-inset-bottom, 6px);
+            width: 94vw;
             background: rgba(0, 0, 0, 0.8);
             backdrop-filter: blur(12px);
-            padding: 6px 10px;
-            border-radius: 10px;
+            padding: 1.8vw 2vw;
+            border-radius: 3vw;
             z-index: 100;
             display: flex;
-            gap: 6px;
+            gap: 2vw;
             align-items: center;
             flex-wrap: wrap;
             border: 1px solid rgba(255, 51, 102, 0.4);
@@ -98,20 +102,20 @@ Copyright (C) 2026 书途视界 All Rights Reserved.
         
         .debug-text {
             flex: 1;
-            font-size: 9px;
+            font-size: clamp(9px, 2.8vw, 12px);
             color: #ff3366;
             font-family: monospace;
             white-space: nowrap;
             overflow: hidden;
             text-overflow: ellipsis;
-            min-width: 60px;
+            min-width: 20vw;
         }
         
         button {
-            padding: 4px 10px;
+            padding: 1.8vw 3.2vw;
             border: none;
-            border-radius: 6px;
-            font-size: 10px;
+            border-radius: 2vw;
+            font-size: clamp(10px, 3vw, 14px);
             font-weight: 600;
             cursor: pointer;
             transition: all 0.2s ease;
@@ -135,27 +139,27 @@ Copyright (C) 2026 书途视界 All Rights Reserved.
         
         .coord-group {
             display: flex;
-            gap: 3px;
+            gap: 1vw;
             align-items: center;
             background: rgba(0, 0, 0, 0.5);
-            padding: 2px 6px;
-            border-radius: 6px;
+            padding: 1vw 2vw;
+            border-radius: 2vw;
         }
         
         .coord-group input {
-            width: 42px;
-            padding: 3px 4px;
+            width: 12vw;
+            padding: 1vw 2vw;
             background: rgba(0, 0, 0, 0.8);
             border: 1px solid #ff3366;
-            border-radius: 4px;
+            border-radius: 1.5vw;
             color: white;
-            font-size: 9px;
+            font-size: clamp(9px, 2.8vw, 12px);
             text-align: center;
         }
         
         .coord-group label {
             color: #ff3366;
-            font-size: 9px;
+            font-size: clamp(9px, 2.8vw, 12px);
             font-weight: bold;
         }
         
@@ -173,7 +177,7 @@ Copyright (C) 2026 书途视界 All Rights Reserved.
             align-items: center;
             justify-content: center;
             color: white;
-            font-size: 14px;
+            font-size: clamp(14px, 5vw, 20px);
             text-align: center;
             padding: 20px;
         }
@@ -189,20 +193,35 @@ Copyright (C) 2026 书途视界 All Rights Reserved.
                 transform: scale(1);
             }
         }
+
+        /* 多端断点适配 */
+        /* 小屏手机 */
+        @media (max-width: 374px) and (orientation: portrait) {
+            .control-bar { gap: 1vw; padding: 1.2vw 1.6vw; }
+            button { padding: 1.2vw 2.4vw; }
+        }
+
+        /* 平板竖屏 */
+        @media (min-width: 768px) and (max-width: 1023px) and (orientation: portrait) {
+            .control-bar { width: 80vw; border-radius: 2vw; }
+        }
+
+        /* 平板横屏 & PC */
+        @media (min-width: 1024px) {
+            .control-bar { width: 60vw; }
+            .status-bar { padding-left: 2vw; padding-right: 2vw; }
+        }
     </style>
 </head>
 <body>
 
-<!-- 摄像头视频 -->
 <video id="camera-video" autoplay playsinline muted></video>
 
-<!-- 顶部状态栏 -->
 <div class="status-bar">
     <span class="status-text" id="status">初始化</span>
     <span class="status-badge">书途AR</span>
 </div>
 
-<!-- 底部迷你控制条 -->
 <div class="control-bar">
     <div class="debug-text" id="debug">就绪</div>
     <button id="centerBtn" class="secondary">中心</button>
@@ -213,11 +232,10 @@ Copyright (C) 2026 书途视界 All Rights Reserved.
         <input type="number" id="manualX" value="375" step="1">
         <label>Y</label>
         <input type="number" id="manualY" value="667" step="1">
-        <button id="manualBtn" style="padding: 3px 8px;">→</button>
+        <button id="manualBtn">→</button>
     </div>
 </div>
 
-<!-- 横屏提示 -->
 <div class="landscape-hint" id="landscapeHint">
      请将手机竖屏使用
 </div>
@@ -231,18 +249,29 @@ Copyright (C) 2026 书途视界 All Rights Reserved.
         clearAllBookBoxes
     } from './ar-util.js';
     
-    // DOM 元素
     const video = document.getElementById('camera-video');
     const statusDiv = document.getElementById('status');
     const debugDiv = document.getElementById('debug');
     const landscapeHint = document.getElementById('landscapeHint');
     
     let currentStream = null;
-    
-    // 检查并锁定竖屏
+
+    // 竖屏锁定
+    async function lockPortrait() {
+        try {
+            if (screen.orientation && screen.orientation.lock) {
+                await screen.orientation.lock("portrait");
+                console.log(" 竖屏锁定成功");
+            }
+        } catch (e) {
+            console.log(" 不支持锁屏，将使用提示模式");
+        }
+    }
+
+    // 检查方向
     function checkOrientation() {
         const isLandscape = window.innerWidth > window.innerHeight;
-        landscapeHint.style.display = isLandscape ? 'flex' : 'none';
+        landscapeHint.style.display = isLandscape ? "flex" : "none";
     }
     
     // 启动摄像头
@@ -253,18 +282,14 @@ Copyright (C) 2026 书途视界 All Rights Reserved.
             }
             
             const constraints = {
-                video: {
-                    facingMode: 'environment',
-                    width: { ideal: 1920 },
-                    height: { ideal: 1080 }
-                }
+                video: { facingMode: 'environment', width: 1920, height: 1080 }
             };
             
             const stream = await navigator.mediaDevices.getUserMedia(constraints);
             currentStream = stream;
             video.srcObject = stream;
             
-            await new Promise((resolve) => {
+            await new Promise(resolve => {
                 video.onloadedmetadata = () => {
                     video.play();
                     resolve();
@@ -282,43 +307,33 @@ Copyright (C) 2026 书途视界 All Rights Reserved.
         }
     }
     
-    // 绑定测试按钮
+    // 绑定按钮
     function bindTestButtons() {
-        // 居中按钮
         document.getElementById('centerBtn').onclick = () => {
             const x = window.innerWidth / 2;
             const y = window.innerHeight / 2;
             updateArrow(x, y);
             debugDiv.innerHTML = `中心 ${Math.round(x)},${Math.round(y)}`;
             statusDiv.innerHTML = ' 中心';
-            setTimeout(() => {
-                if (statusDiv.innerHTML === ' 中心') statusDiv.innerHTML = ' 就绪';
-            }, 1500);
+            setTimeout(() => statusDiv.innerHTML = ' 就绪', 1500);
         };
         
-        // 随机按钮
         document.getElementById('randomBtn').onclick = () => {
             const x = Math.random() * window.innerWidth;
             const y = Math.random() * window.innerHeight;
             updateArrow(x, y);
             debugDiv.innerHTML = `随机 ${Math.round(x)},${Math.round(y)}`;
             statusDiv.innerHTML = ' 随机';
-            setTimeout(() => {
-                if (statusDiv.innerHTML === ' 随机') statusDiv.innerHTML = ' 就绪';
-            }, 1500);
+            setTimeout(() => statusDiv.innerHTML = ' 就绪', 1500);
         };
         
-        // 清除按钮
         document.getElementById('clearBtn').onclick = () => {
             clearAllBookBoxes();
             debugDiv.innerHTML = '已清除';
             statusDiv.innerHTML = ' 清除';
-            setTimeout(() => {
-                if (statusDiv.innerHTML === ' 清除') statusDiv.innerHTML = ' 就绪';
-            }, 1500);
+            setTimeout(() => statusDiv.innerHTML = ' 就绪', 1500);
         };
         
-        // 手动测试按钮
         document.getElementById('manualBtn').onclick = () => {
             const x = parseFloat(document.getElementById('manualX').value);
             const y = parseFloat(document.getElementById('manualY').value);
@@ -326,31 +341,23 @@ Copyright (C) 2026 书途视界 All Rights Reserved.
                 updateArrow(x, y);
                 debugDiv.innerHTML = `手动 ${x},${y}`;
                 statusDiv.innerHTML = ' 手动';
-                setTimeout(() => {
-                    if (statusDiv.innerHTML === ' 手动') statusDiv.innerHTML = ' 就绪';
-                }, 1500);
+                setTimeout(() => statusDiv.innerHTML = ' 就绪', 1500);
             }
         };
     }
     
-    // 初始化应用
+    // 初始化
     async function init() {
-        // 监听方向变化
+        await lockPortrait();
         checkOrientation();
         window.addEventListener('resize', checkOrientation);
         window.addEventListener('orientationchange', checkOrientation);
         
-        // 初始化箭头
-        initArrow();
-        
-        // 绑定按钮
+        initArrow(video);
         bindTestButtons();
         
-        // 启动摄像头
         const cameraReady = await startCamera();
-        
         if (cameraReady) {
-            // 延迟启动轮询
             setTimeout(() => {
                 startApiPolling();
                 statusDiv.innerHTML = ' 识别中';
@@ -358,15 +365,11 @@ Copyright (C) 2026 书途视界 All Rights Reserved.
         }
     }
     
-    // 页面卸载时清理
     window.addEventListener('beforeunload', () => {
         stopApiPolling();
-        if (currentStream) {
-            currentStream.getTracks().forEach(track => track.stop());
-        }
+        if (currentStream) currentStream.getTracks().forEach(t => t.stop());
     });
     
-    // 启动应用
     init();
 </script>
 
