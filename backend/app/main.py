@@ -15,7 +15,6 @@ from fastapi import FastAPI
 from fastapi.middleware.cors import CORSMiddleware
 from fastapi.exceptions import RequestValidationError
 import onnxruntime as ort
-import logging
 from config.settings import settings
 from config.logger_config import setup_logger
 from config.state import MODEL_STATUS
