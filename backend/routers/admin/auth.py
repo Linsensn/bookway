@@ -10,15 +10,14 @@ Copyright (C) 2026 书途视界 All Rights Reserved.
 
 from fastapi import APIRouter, Depends, HTTPException, Request
 from fastapi.security import OAuth2PasswordRequestForm
+from utils.response import success
 from sqlalchemy.orm import Session
 from datetime import datetime
-
 from utils.exceptions import HttpErrMsg
 from utils.deps import get_db, get_current_admin
 from models.admin import Admin
 from utils.security import verify_password, create_access_token
 from schemas.common import ResponseModel
-from utils.response import success
 
 router = APIRouter(tags=["管理员后台"])
 
@@ -67,3 +66,19 @@ def login_for_access_token(
         "role": admin.role,
         "nickname": admin.nickname
     }
+
+@router.post("/logout", 
+             summary="管理员登出接口", 
+             response_model=ResponseModel,
+             dependencies=[Depends(get_current_admin)])
+def logout():
+    """
+    管理员登出接口。
+    
+    机制说明：
+    由于采用无状态的 JWT 鉴权，真正的登出销毁动作由前端清除本地 Token 完成。
+    后端此处利用 Depends(get_current_admin) 进行鉴权拦截，确保只有已登录的合法请求才能调用，并返回标准成功标识。
+    后续业务实现严格登出（如强制踢下线、Token 主动失效），在此处将当前 Token 加入 Redis 黑名单。
+    """
+    # 目前仅做拦截验证，前端收到 200 成功响应后，自行清空缓存跳转登录页
+    return success(message="登出成功，欢迎下次回来")

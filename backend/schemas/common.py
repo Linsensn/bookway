@@ -1,14 +1,14 @@
 r"""
 Copyright (C) 2026 书途视界 All Rights Reserved.
 
-@Project : 书途 (Bookway)
+@Project : 书途 (BookWay)
 @File    : backend\schemas\common.py
 @Author  : 刘欣然
 @Date    : 2026-03-21 21:36:20
 @Desc    : 全局通用的 Pydantic 模型定义模块，集中管理整个 FastAPI 应用中所有接口通用的数据结构契约，如统一响应模型、分页参数模型等，确保 API 文档的一致性与准确性。
 """
 
-from typing import Generic, TypeVar, Optional, Any
+from typing import Generic, TypeVar, Optional, List
 from pydantic import BaseModel, Field
 
 # 定义一个泛型变量 T
@@ -32,3 +32,18 @@ class ResponseModel(BaseModel, Generic[T]):
     success: bool = Field(default=True, description="快速判断位：true为成功，false为失败")
     message: str = Field(default="请求成功", description="提示信息：可直接用于前端弹窗或 UI 引导")
     data: Optional[T] = Field(default=None, description="业务数据载体：异常时通常为 null")
+
+class PageResult(BaseModel, Generic[T]):
+    """
+    通用分页数据响应体结构，用于嵌套在 ResponseModel 的 data 节点中，即 ResponseModel[PageResult[T]]。
+
+    attributes:
+        list: 当前页的数据列表，类型为泛型 T 的列表
+        total: 数据总条数
+        page: 当前页码
+        page_size: 每页数据条数
+    """
+    list: List[T] = Field(..., description="当前页数据列表")
+    total: int = Field(..., description="数据总条数")
+    page: int = Field(..., description="当前页码")
+    page_size: int = Field(..., description="每页条数")

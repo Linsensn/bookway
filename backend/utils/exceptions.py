@@ -52,6 +52,12 @@ class ErrorCode(int, Enum):
         ADMIN_NOT_FOUND (int): 20004, 目标管理员不存在。
         ADMIN_ALREADY_EXISTS (int): 20005, 该用户名已被占用。
         CANT_DELETE_SELF (int): 20006, 系统禁止删除当前登录的账号。
+        ADMIN_PERMISSION_DENIED (int): 20007, 管理员权限不足，拒绝访问。
+        BOOK_NOT_EXISTS (int): 20008, 书籍不存在。
+        BOOK_ALREADY_EXISTS (int): 20009, 书籍已存在。
+        PENDING_BOOK_NOT_EXISTS (int): 20010, 待审核记录不存在。
+        PENDING_BOOK_ALREADY_REVIEWED (int): 20011, 该记录已审核，不能重复操作。
+        REJECTED_REASON_REQUIRED (int): 20012, 驳回操作必须提供理由。
         LLM_RECOMMEND_BUSY (int): 30001, 大模型个性化推荐服务资源繁忙。
         LLM_VALIDATION_FAILED (int): 30002, 大模型语义校验熔断失效。
         CONCURRENCY_LIMIT (int): 30003, 系统并发限流。
@@ -68,9 +74,15 @@ class ErrorCode(int, Enum):
     BUSINESS_PARAM_ERROR = 20001
     PAYLOAD_TOO_LARGE = 20002
     METHOD_NOT_ALLOW = 20003
-    ADMIN_NOT_FOUND = 20004
+    ADMIN_NOT_EXISTS = 20004
     ADMIN_ALREADY_EXISTS = 20005
     CANT_DELETE_SELF = 20006
+    ADMIN_PERMISSION_DENIED = 20007
+    BOOK_NOT_EXISTS = 20008
+    BOOK_ALREADY_EXISTS = 20009
+    PENDING_BOOK_NOT_EXISTS = 20010
+    PENDING_BOOK_ALREADY_REVIEWED = 20011
+    REJECTED_REASON_REQUIRED = 20012
     
     LLM_RECOMMEND_BUSY = 30001
     LLM_VALIDATION_FAILED = 30002
@@ -90,6 +102,15 @@ ERROR_MESSAGES = {
     ErrorCode.BUSINESS_PARAM_ERROR: "业务级参数格式错误",
     ErrorCode.PAYLOAD_TOO_LARGE: "上传图像体积过大",
     ErrorCode.METHOD_NOT_ALLOW: "请求方法不支持",
+    ErrorCode.ADMIN_NOT_EXISTS: "管理员不存在",
+    ErrorCode.ADMIN_ALREADY_EXISTS: "管理员用户名已存在",
+    ErrorCode.CANT_DELETE_SELF: "系统禁止删除当前登录的账号",
+    ErrorCode.ADMIN_PERMISSION_DENIED: "管理员权限不足，拒绝访问",
+    ErrorCode.BOOK_NOT_EXISTS: "书籍不存在",
+    ErrorCode.BOOK_ALREADY_EXISTS: "书籍已存在",
+    ErrorCode.PENDING_BOOK_NOT_EXISTS: "待审核记录不存在",
+    ErrorCode.PENDING_BOOK_ALREADY_REVIEWED: "该记录已审核，不能重复操作",
+    ErrorCode.REJECTED_REASON_REQUIRED: "请填写驳回原因",
     
     ErrorCode.LLM_RECOMMEND_BUSY: "推荐服务暂不可用",
     ErrorCode.LLM_VALIDATION_FAILED: "大模型语义校验失效",

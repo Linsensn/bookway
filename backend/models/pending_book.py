@@ -14,7 +14,15 @@ import enum
 
 
 class PendingBookStatus(str, enum.Enum):
-    """待确认书籍的状态枚举"""
+    """
+    待确认书籍的状态枚举
+
+    Attributes:
+        PENDING: 待审核
+        APPROVED: 已通过，待迁移
+        REJECTED: 已驳回
+
+    """
     PENDING = "pending"       # 待审核
     APPROVED = "approved"     # 已通过，待迁移
     REJECTED = "rejected"     # 已驳回

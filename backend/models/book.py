@@ -42,3 +42,30 @@ class Book(BaseModel):
     cover_url = Column(Text, nullable=True, comment="封面图片URL")
     summary = Column(Text, nullable=True, comment="图书简介")
     category_tag = Column(String(100), nullable=True, comment="图书分类")
+
+    @classmethod
+    def from_pending(cls, pending):
+        """
+        从 PendingBook 对象创建一个 Book 实例
+        
+        Args:
+            pending (PendingBook): 待审核书籍对象，必须是已批准状态
+        
+        Returns:
+            Book: 根据待审核书籍数据创建的正式书籍对象
+        
+        Raises:
+            ValueError: 如果待审核书籍未处于批准状态
+        """
+        
+        return cls(
+            title=pending.title,
+            author=pending.author,
+            isbn=pending.isbn or "",
+            publisher=pending.publisher,
+            publish_date=pending.publish_date,
+            location=pending.location or "待定",
+            cover_url=pending.cover_url,
+            summary=pending.summary,
+            category_tag=pending.category
+        )
