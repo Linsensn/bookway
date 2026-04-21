@@ -39,7 +39,7 @@ services:
             - redis
 
     redis:
-        image: redis:alpine
+        image: ccr.ccs.tencentyun.com/bookway-studio/redis:alpine
         container_name: bookway-redis
         command: redis-server --maxmemory 512mb --maxmemory-policy allkeys-lru
         volumes:
