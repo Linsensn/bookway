@@ -22,7 +22,7 @@ services:
             - MYSQL_HOST=mysql-server
             - MODEL_PATH=/app/algorithm/weights
         env_file:
-            - .env
+            - .env.prod
         volumes:
             # 仅挂载 AI 模型权重目录，代码随镜像走
             - /opt/bookway/algorithm/weights:/app/algorithm/weights:ro

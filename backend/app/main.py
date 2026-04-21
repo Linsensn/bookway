@@ -15,8 +15,8 @@ from fastapi import FastAPI
 from fastapi.middleware.cors import CORSMiddleware
 from fastapi.exceptions import RequestValidationError
 import onnxruntime as ort
-
 import logging
+from config.settings import settings
 from config.logger_config import setup_logger
 from config.state import MODEL_STATUS
 from sqlalchemy.exc import SQLAlchemyError
@@ -33,6 +33,7 @@ from routers.admin import admin_router
 logger = setup_logger()
 # 屏蔽 PaddleOCR 的内部 Debug/Info 日志，只放行 Error 级别
 logging.getLogger("ppocr").setLevel(logging.ERROR)
+is_prod = settings.ENVIRONMENT == "production"
 
 # 生命周期管理
 @asynccontextmanager
@@ -115,13 +116,24 @@ app = FastAPI(
     title="BookWay API",
     description="书途 AR 智能导引系统后端核心接口总线",
     version="1.0.0",
-    lifespan=lifespan 
+    lifespan=lifespan,
+    docs_url=None if is_prod else "/docs",
+    redoc_url=None if is_prod else "/redoc",
+    debug=settings.DEBUG
 )
 
-# 挂载中间件
+# 根据环境动态配置 CORS 白名单
+if settings.DEBUG:
+    origins = ["*"]  # 开发环境：允许所有跨域，方便本地联调
+else:
+    origins = [
+        "https://bookway.xyz",
+        "https://www.bookway.xyz"
+    ]  # 生产环境：只允许前端域名访问
+
 app.add_middleware(
     CORSMiddleware,
-    allow_origins=["*"],  
+    allow_origins=origins,
     allow_credentials=True,
     allow_methods=["*"],
     allow_headers=["*"],

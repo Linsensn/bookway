@@ -10,6 +10,8 @@ backend/algorithm/weights/**
 
 # Environment & IDE
 .env
+.env.dev
+.env.prod
 __pycache__/
 venv/
 .DS_Store
