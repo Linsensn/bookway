@@ -8,16 +8,17 @@ Copyright (C) 2026 书途视界 All Rights Reserved.
 @Desc    : 后台管理端管理员相关接口，专职负责管理员增删改查业务。
 """
 
+from typing import Optional
 from fastapi import APIRouter, Depends
 from sqlalchemy.orm import Session
-from sqlalchemy import desc
+
+from crud import crud_admin
 from models.admin import Admin
 from schemas.admin import AdminCreateRequest, AdminUpdateRequest, AdminResponse
 from schemas.common import ResponseModel, PageResult
 from utils.response import success
 from utils.exceptions import CustomAPIException, ErrorCode
 from utils.deps import get_db, get_current_admin
-from utils.security import get_password_hash
 
 router = APIRouter(tags=["管理员管理"])
 
@@ -28,39 +29,29 @@ router = APIRouter(tags=["管理员管理"])
 async def get_admins(
     page: int = 1,
     page_size: int = 20,
+    is_active: Optional[bool] = None,
     db: Session = Depends(get_db),
 ):
     """
-    简述函数核心业务逻辑
+    获取管理员分页列表
     
     Args:
-        param1 (type): 参数描述及业务约束
+        page (int): 页码，默认为 1
+        page_size (int): 每页条数，默认为 20
+        db (Session): 数据库会话，由 Depends(get_db) 提供
     
     Returns:
-        type: 返回数据结构或业务含义
+        ResponseModel[PageResult[AdminResponse]]: 包含管理员列表和分页信息的统一响应结构
     
     Raises:
-        CustomAPIException: 当触发特定状态码(如 30001)时抛出
+        CustomAPIException: 可能抛出数据库查询异常等
     """
     
-
-    # 数据库查询
-    query = db.query(Admin)
-    total = query.count()
-    admins = query.order_by(desc(Admin.created_at)).offset((page - 1) * page_size).limit(page_size).all()
+    total, admins = crud_admin.get_admins(db, page, page_size, is_active)
     
-    # model_validate 自动读取 ORM 对象的属性 (基于 from_attributes=True)
     admin_responses = [AdminResponse.model_validate(a) for a in admins]
+    page_data = PageResult[AdminResponse](list=admin_responses, total=total, page=page, page_size=page_size)
     
-    # 组装通用分页模型
-    page_data = PageResult[AdminResponse](
-        list=admin_responses,
-        total=total,
-        page=page,
-        page_size=page_size
-    )
-    
-    # 通过 model_dump() 将 Pydantic 对象转为字典交给 success 函数处理，确保响应结构统一
     return success(data=page_data.model_dump())
 
 @router.post("/", 
@@ -71,31 +62,32 @@ async def create_admin(
     db: Session = Depends(get_db),
     current_admin: Admin = Depends(get_current_admin)
 ):
+    """
+    创建新的管理员账号
+    
+    Args:
+        admin_data (AdminCreateRequest): 包含管理员账号、密码、昵称和角色的请求体数据
+        db (Session): 数据库会话，由 Depends(get_db) 提供
+        current_admin (Admin): 当前登录的管理员信息，由 Depends(get_current_admin) 提供
+    
+    Returns:
+        ResponseModel[AdminResponse]: 包含新创建管理员信息的统一响应结构
+    
+    Raises:
+        CustomAPIException: 当当前管理员权限不足、用户名已存在或其他数据库异常时抛出
+    """
+    
     if current_admin.role not in ["admin"]:
         raise CustomAPIException(code=ErrorCode.ADMIN_PERMISSION_DENIED)
     
-    existing = db.query(Admin).filter(Admin.username == admin_data.username).first()
+    existing = crud_admin.get_admin_by_username(db, username=admin_data.username)
     if existing:
+        if not existing.is_active:
+            raise CustomAPIException(code=ErrorCode.ADMIN_ALREADY_DELETED)
         raise CustomAPIException(code=ErrorCode.ADMIN_ALREADY_EXISTS)
-    # 调用 security.py 中的哈希方法
-    password_hash = get_password_hash(admin_data.password)
-    
-    new_admin = Admin(
-        username=admin_data.username,
-        password_hash=password_hash,
-        nickname=admin_data.nickname,
-        role=admin_data.role,
-        is_active=True
-    )
-    
-    db.add(new_admin)
-    db.commit()
-    db.refresh(new_admin) # 刷新后，new_admin 获取到了数据库生成的 id 和 created_at
-    
-    return success(
-        data=AdminResponse.model_validate(new_admin).model_dump(),
-        message="创建成功"
-    )
+        
+    new_admin = crud_admin.create_admin(db, admin_data)
+    return success(data=AdminResponse.model_validate(new_admin).model_dump(), message="创建成功")
 
 @router.get("/{admin_id}", 
             summary="获取管理员详情", 
@@ -105,10 +97,23 @@ async def get_admin(
     admin_id: int,
     db: Session = Depends(get_db),
 ):
-    admin = db.query(Admin).filter(Admin.id == admin_id).first()
+    """
+    获取管理员详情
+    
+    Args:
+        admin_id (int): 目标管理员的 ID
+        db (Session): 数据库会话，由 Depends(get_db) 提供
+    
+    Returns:
+        ResponseModel[AdminResponse]: 包含管理员信息的统一响应结构
+    
+    Raises:
+        CustomAPIException: 当目标管理员不存在或其他数据库异常时抛出
+    """
+    
+    admin = crud_admin.get_admin_by_id(db, admin_id)
     if not admin:
         raise CustomAPIException(code=ErrorCode.ADMIN_NOT_EXISTS)
-    
     return success(data=AdminResponse.model_validate(admin).model_dump(), message="查询成功")
 
 @router.put("/{admin_id}", 
@@ -120,25 +125,31 @@ async def update_admin(
     db: Session = Depends(get_db),
     current_admin: Admin = Depends(get_current_admin)
 ):
+    """
+    更新管理员信息
+    
+    Args:
+        admin_id (int): 目标管理员的 ID
+        update_data (AdminUpdateRequest): 包含可更新字段的请求体数据
+        db (Session): 数据库会话，由 Depends(get_db) 提供
+        current_admin (Admin): 当前登录的管理员信息，由 Depends(get_current_admin) 提供
+    
+    Returns:
+        ResponseModel[AdminResponse]: 包含更新后管理员信息的统一响应结构
+    
+    Raises:
+        CustomAPIException: 当当前管理员权限不足、目标管理员不存在或其他数据库异常时抛出
+    """
+    
     if current_admin.role not in ["admin"]:
         raise CustomAPIException(code=ErrorCode.ADMIN_PERMISSION_DENIED)
     
-    admin = db.query(Admin).filter(Admin.id == admin_id).first()
+    admin = crud_admin.get_admin_by_id(db, admin_id)
     if not admin:
         raise CustomAPIException(code=ErrorCode.ADMIN_NOT_EXISTS)
     
-    if update_data.nickname is not None:
-        admin.nickname = update_data.nickname
-    if update_data.role is not None:
-        admin.role = update_data.role
-    if update_data.is_active is not None:
-        admin.is_active = update_data.is_active
-    
-    db.commit()
-    db.refresh(admin)
-    
-    return success(data=AdminResponse.model_validate(admin).model_dump(), message="更新成功")
-
+    updated_admin = crud_admin.update_admin(db, admin, update_data)
+    return success(data=AdminResponse.model_validate(updated_admin).model_dump(), message="更新成功")
 @router.delete("/{admin_id}", 
                summary="删除管理员",
                response_model=ResponseModel[AdminResponse])
@@ -147,17 +158,66 @@ async def delete_admin(
     db: Session = Depends(get_db),
     current_admin: Admin = Depends(get_current_admin)
 ):
+    """
+    删除管理员账号（软删除）
+    
+    Args:
+        admin_id (int): 目标管理员的 ID
+        db (Session): 数据库会话，由 Depends(get_db) 提供
+        current_admin (Admin): 当前登录的管理员信息，由 Depends(get_current_admin) 提供
+    
+    Returns:
+        ResponseModel[AdminResponse]: 包含被删除管理员信息的统一响应结构
+    
+    Raises:
+        CustomAPIException: 当当前管理员权限不足、目标管理员不存在、试图删除自己或其他数据库异常时抛出
+    """
+    
     if current_admin.role not in ["admin"]:
         raise CustomAPIException(code=ErrorCode.ADMIN_PERMISSION_DENIED)
-
     if current_admin.id == admin_id:
         raise CustomAPIException(code=ErrorCode.CANT_DELETE_SELF)
     
-    admin = db.query(Admin).filter(Admin.id == admin_id).first()
+    admin = crud_admin.get_admin_by_id(db, admin_id)
     if not admin:
         raise CustomAPIException(code=ErrorCode.ADMIN_NOT_EXISTS)
+    if not admin.is_active:
+        raise CustomAPIException(code=ErrorCode.ADMIN_ALREADY_DELETED)
     
-    db.delete(admin)
-    db.commit()
+    deleted_admin = crud_admin.soft_delete_admin(db, admin)
+    return success(data=AdminResponse.model_validate(deleted_admin).model_dump(), message="账号注销成功")
+
+@router.post("/{admin_id}/restore", 
+               summary="撤销注销(恢复)管理员",
+               response_model=ResponseModel[AdminResponse])
+async def restore_admin(
+    admin_id: int,
+    db: Session = Depends(get_db),
+    current_admin: Admin = Depends(get_current_admin)
+):
+    """
+    撤销注销(恢复)管理员
     
-    return success(data=AdminResponse.model_validate(admin).model_dump(), message="删除成功")
+    Args:
+        admin_id (int): 目标管理员的 ID
+        db (Session): 数据库会话，由 Depends(get_db) 提供
+        current_admin (Admin): 当前登录的管理员信息，由 Depends(get_current_admin) 提供
+    
+    Returns:
+        ResponseModel[AdminResponse]: 包含被恢复管理员信息的统一响应结构
+    
+    Raises:
+        CustomAPIException: 当当前管理员权限不足、目标管理员不存在、目标管理员未被注销或其他数据库异常时抛出
+    """
+    
+    if current_admin.role not in ["admin"]:
+        raise CustomAPIException(code=ErrorCode.ADMIN_PERMISSION_DENIED)
+
+    admin = crud_admin.get_admin_by_id(db, admin_id)
+    if not admin:
+        raise CustomAPIException(code=ErrorCode.ADMIN_NOT_EXISTS)
+    if admin.is_active:
+        raise CustomAPIException(code=ErrorCode.ADMIN_CANT_DELETE)
+    
+    restored_admin = crud_admin.restore_admin(db, admin)
+    return success(data=AdminResponse.model_validate(restored_admin).model_dump(), message="撤销注销成功，账号已恢复")

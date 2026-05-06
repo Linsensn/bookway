@@ -11,10 +11,9 @@ Copyright (C) 2026 书途视界 All Rights Reserved.
 from typing import Optional
 from fastapi import APIRouter, Depends
 from sqlalchemy.orm import Session
-from sqlalchemy import desc
 
-from models.book import Book
-from schemas.book import BookCreateRequest, BookUpdateRequest, BookResponse, CategoryListResponse
+from crud import crud_book
+from schemas.book import BookCreateRequest, BookUpdateRequest, BookResponse
 from schemas.common import ResponseModel, PageResult
 from utils.response import success
 from utils.exceptions import ErrorCode, CustomAPIException
@@ -33,36 +32,28 @@ async def get_books(
     category: Optional[str] = None,
     db: Session = Depends(get_db),
 ):
-    query = db.query(Book)
+    """
+    获取书籍列表，支持分页和关键词、分类筛选。
     
-    # 动态条件拼接
-    if keyword:
-        query = query.filter(
-            (Book.title.contains(keyword)) | 
-            (Book.author.contains(keyword)) |
-            (Book.isbn.contains(keyword))
-        )
+    Args:
+        page (int): 页码，从1开始，默认1。
+        page_size (int): 每页数量，默认20。
+        keyword (Optional[str]): 关键词，用于搜索书籍标题或作者。
+        category (Optional[str]): 分类，用于筛选书籍分类。
+        db (Session): 数据库会话。
     
-    if category:
-        query = query.filter(Book.category_tag == category)
+    Returns:
+        ResponseModel[PageResult[BookResponse]]: 包含书籍列表的分页结果，包括总数、当前页数据和分页信息。
     
-    total = query.count()
+    Raises:
+        无
+    """
     
-    # 倒序排列，新添加的书籍优先展示
-    books = query.order_by(desc(Book.created_at)).offset((page - 1) * page_size).limit(page_size).all()
+    total, books = crud_book.get_books(db, page, page_size, keyword, category)
     
-    # ORM 对象转 Pydantic 模型
     book_list = [BookResponse.model_validate(b) for b in books]
+    page_data = PageResult[BookResponse](list=book_list, total=total, page=page, page_size=page_size)
     
-    # 组装分页契约
-    page_data = PageResult[BookResponse](
-        list=book_list,
-        total=total,
-        page=page,
-        page_size=page_size
-    )
-    
-    # 序列化并返回
     return success(data=page_data.model_dump())
 
 
@@ -74,37 +65,26 @@ async def create_book(
     book_data: BookCreateRequest,
     db: Session = Depends(get_db),
 ):
-    existing = db.query(Book).filter(Book.isbn == book_data.isbn).first()
-    if existing:
+    """
+    创建新的书籍并返回创建结果。
+
+    Args:
+        book_data (BookCreateRequest): 新书籍的请求数据，包含书名、作者、ISBN等必要信息。
+        db (Session): 数据库会话对象。
+
+    Returns:
+        ResponseModel[BookResponse]: 包含新创建书籍信息的响应模型，包括生成的书籍ID和所有书籍信息。
+
+    Raises:
+        CustomAPIException: 当 ISBN 已存在时抛出 BOOK_ALREADY_EXISTS 异常。
+    """
+    
+    # 检查ISBN是否已存在，避免重复创建
+    if crud_book.get_book_by_isbn(db, isbn=book_data.isbn):
         raise CustomAPIException(code=ErrorCode.BOOK_ALREADY_EXISTS)
     
-    # 字典解包创建 ORM 对象
-    new_book = Book(**book_data.model_dump())
-    
-    db.add(new_book)
-    db.commit()
-    db.refresh(new_book)
-    
-    # 利用 Pydantic 补齐字段返回
-    return success(
-        data=BookResponse.model_validate(new_book).model_dump(),
-        message="创建成功"
-    )
-
-
-@router.get("/books/categories", 
-            summary="获取书籍分类列表",
-            response_model=ResponseModel[CategoryListResponse],
-            dependencies=[Depends(get_current_admin)])
-async def get_categories(
-    db: Session = Depends(get_db),
-):
-    # 获取非空的去重分类标签
-    categories = db.query(Book.category_tag).distinct().filter(Book.category_tag.isnot(None)).all()
-    category_list = [c[0] for c in categories]
-    
-    return success(data=CategoryListResponse(categories=category_list).model_dump())
-
+    new_book = crud_book.create_book(db, book_data)
+    return success(data=BookResponse.model_validate(new_book).model_dump(), message="创建成功")
 
 @router.get("/books/{book_id}", 
             summary="获取书籍详情",
@@ -114,10 +94,23 @@ async def get_book(
     book_id: int,
     db: Session = Depends(get_db),
 ):
-    book = db.query(Book).filter(Book.id == book_id).first()
+    """
+    获取指定 ID 的书籍详情。
+    
+    Args:
+        book_id (int): 书籍ID，唯一标识符。
+        db (Session): 数据库会话。
+    
+    Returns:
+        ResponseModel[BookResponse]: 包含书籍详细信息的响应模型，包括书籍的所有属性。
+    
+    Raises:
+        CustomAPIException: 当书籍不存在时抛出 BOOK_NOT_EXISTS 异常。
+    """
+    
+    book = crud_book.get_book_by_id(db, book_id)
     if not book:
         raise CustomAPIException(code=ErrorCode.BOOK_NOT_EXISTS)
-    
     return success(data=BookResponse.model_validate(book).model_dump())
 
 
@@ -130,28 +123,32 @@ async def update_book(
     update_data: BookUpdateRequest,
     db: Session = Depends(get_db),
 ):
-    book = db.query(Book).filter(Book.id == book_id).first()
+    """
+    更新指定 ID 的书籍信息。
+
+    Args:
+        book_id (int): 要更新的书籍 ID。
+        update_data (BookUpdateRequest): 更新的内容，仅包含需要修改的字段。
+        db (Session): 数据库会话。
+
+    Returns:
+        ResponseModel[BookResponse]: 包含更新后书籍信息的响应模型，包括所有最新的书籍属性。
+
+    Raises:
+        CustomAPIException: 当书籍不存在时抛出 BOOK_NOT_EXISTS 异常；
+                            当新的 ISBN 已被其他书籍占用时抛出 BOOK_ALREADY_EXISTS 异常。
+    """
+    book = crud_book.get_book_by_id(db, book_id)
     if not book:
         raise CustomAPIException(code=ErrorCode.BOOK_NOT_EXISTS)
     
-    # 校验 ISBN 是否被其他书籍占用
     if update_data.isbn is not None:
-        existing = db.query(Book).filter(Book.isbn == update_data.isbn, Book.id != book_id).first()
-        if existing:
+        # 校验更新后的 ISBN 是否已被其他书籍占用，避免重复（排除当前书籍自身）
+        if crud_book.get_book_by_isbn(db, isbn=update_data.isbn, exclude_id=book_id):
             raise CustomAPIException(code=ErrorCode.BOOK_ALREADY_EXISTS)
     
-    # 动态更新，exclude_unset=True 会自动过滤掉前端没有传的选填字段
-    update_dict = update_data.model_dump(exclude_unset=True)
-    for key, value in update_dict.items():
-        setattr(book, key, value)
-    
-    db.commit()
-    db.refresh(book)
-    
-    return success(
-        data=BookResponse.model_validate(book).model_dump(),
-        message="更新成功"
-    )
+    updated_book = crud_book.update_book(db, book, update_data)
+    return success(data=BookResponse.model_validate(updated_book).model_dump(), message="更新成功")
 
 @router.delete("/books/{book_id}", 
                summary="删除书籍",
@@ -161,11 +158,22 @@ async def delete_book(
     book_id: int,
     db: Session = Depends(get_db),
 ):
-    book = db.query(Book).filter(Book.id == book_id).first()
+    """
+    删除指定 ID 的书籍。
+
+    Args:
+        book_id (int): 要删除的书籍 ID。
+        db (Session): 数据库会话。
+
+    Returns:
+        ResponseModel: 删除成功的响应模型，包含成功信息。
+
+    Raises:
+        CustomAPIException: 当书籍不存在时抛出 BOOK_NOT_EXISTS 异常。
+    """
+    book = crud_book.get_book_by_id(db, book_id)
     if not book:
         raise CustomAPIException(code=ErrorCode.BOOK_NOT_EXISTS)
     
-    db.delete(book)
-    db.commit()
-    
+    crud_book.delete_book(db, book)
     return success(message="删除成功")

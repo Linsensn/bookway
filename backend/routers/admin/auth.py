@@ -10,14 +10,15 @@ Copyright (C) 2026 书途视界 All Rights Reserved.
 
 from fastapi import APIRouter, Depends, HTTPException, Request
 from fastapi.security import OAuth2PasswordRequestForm
-from utils.response import success
 from sqlalchemy.orm import Session
-from datetime import datetime
+
+from crud import crud_admin
+from models.admin import Admin
+from schemas.common import ResponseModel
+from utils.response import success
 from utils.exceptions import HttpErrMsg
 from utils.deps import get_db, get_current_admin
-from models.admin import Admin
 from utils.security import verify_password, create_access_token
-from schemas.common import ResponseModel
 
 router = APIRouter(tags=["管理员后台"])
 
@@ -42,24 +43,21 @@ def login_for_access_token(
         HTTPException: 当用户名或密码错误时抛出 400 错误；当账号被禁用时抛出 403 错误。
     """
     
-    # 查找管理员
-    admin = db.query(Admin).filter(Admin.username == form_data.username).first()
+    # 调用 CRUD 层查询管理员
+    admin = crud_admin.get_admin_by_username(db, username=form_data.username)
     
-    # 验证账号密码与状态
+    # 鉴权失败由路由层拦截
     if not admin or not verify_password(form_data.password, admin.password_hash):
         raise HTTPException(status_code=400, detail=HttpErrMsg.LOGIN_FAILED)
     if not admin.is_active:
         raise HTTPException(status_code=403, detail=HttpErrMsg.ACCOUNT_DISABLED)
 
-    # 更新最后登录信息
-    admin.last_login_at = datetime.now()
-    admin.last_login_ip = request.client.host
-    db.commit()
+    # 调用 CRUD 层更新信息
+    crud_admin.update_last_login(db, admin, ip=request.client.host)
 
-    # 签发 Token
+    # 签发 Token 并响应
     access_token = create_access_token(subject=admin.username)
     
-    # 直接返回扁平字典，不使用 success() 包装
     return {
         "access_token": access_token,
         "token_type": "bearer",

@@ -14,7 +14,15 @@ import enum
 
 
 class SearchResultType(str, enum.Enum):
-    """检索结果类型枚举"""
+    """
+    检索结果类型枚举
+    
+    Attributes:
+        EXACT: 精确匹配（如书名直接命中）
+        FUZZY: 模糊匹配（如书名模糊匹配）
+        LLM: 大模型语义匹配（如通过大模型理解用户意图后匹配）
+        NOT_FOUND: 未找到任何匹配
+    """
     EXACT = "exact"           # 精确匹配
     FUZZY = "fuzzy"           # 模糊匹配
     LLM = "llm"               # 大模型语义匹配

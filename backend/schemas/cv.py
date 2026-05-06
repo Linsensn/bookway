@@ -12,6 +12,14 @@ from typing import List, Optional
 from enum import Enum
 
 class SearchLevelEnum(str, Enum):
+    """
+    搜索层级枚举，表示图像识别过程中不同算法的命中层级，用于区分识别结果的来源和置信度评估。
+    
+    attributes:
+        SQL: 通过 SQL 精确匹配获得的结果，通常具有最高的置信度，因为它基于结构化数据的直接查询。
+        Levenshtein: 通过 Levenshtein 编辑距离算法获得的结果，适用于 OCR 识别文本与数据库记录之间的模糊匹配，置信度较高但可能存在误差。
+        LLM: 通过大语言模型（LLM）推理获得的结果，
+    """
     SQL = "SQL"
     Levenshtein = "Levenshtein"
     LLM = "LLM"
@@ -59,6 +67,7 @@ class RecognizeResponseData(BaseModel):
     Attributes:
         process_time_ms(int): 后端总处理耗时，单位毫秒
         result(List[BookInfo]): 画面中所有识别出的图书列表，包含书籍信息和坐标映射数据
+        total_books(int): 识别出的图书总数，便于前端展示和统计分析
     """
     result: List[BookInfo] = Field(..., description="画面中所有识别出的图书列表")
     total_books: int = Field(..., description="识别出的图书总数", example=3)
