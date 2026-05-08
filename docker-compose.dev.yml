@@ -34,14 +34,14 @@ services:
             - ./backend:/app
         networks:
             - bookway-net
-       # deploy:
-        #  resources:
-         #      reservations:
-          #        # 激活 GPU 直通机制
-           #        devices:
-            #          - driver: nvidia
-             #           count: 1
-              #          capabilities: [gpu]
+        deploy:
+          resources:
+               reservations:
+                  # 激活 GPU 直通机制
+                   devices:
+                      - driver: nvidia
+                        count: 1
+                        capabilities: [gpu]
         depends_on:
             - redis
         extra_hosts:
