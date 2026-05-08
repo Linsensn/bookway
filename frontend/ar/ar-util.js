@@ -17,6 +17,8 @@ let deviceId = null;
 let lastBookList = [];
 let videoElement = null;
 let arrowAnimationId = null;
+let lastDetectionAt = 0;
+let trackedBook = null;
 
 const arrowPose = {
     targetX: 0,
@@ -33,6 +35,17 @@ const ARROW_SMOOTHING = {
     // 目标跳变较大时提高跟随速度，避免箭头拖影过长。
     snapAlpha: 0.65,
     snapDistance: 220,
+    // 后端偶发未识别时保留箭头一小段时间，减少闪烁。
+    lostTargetGraceMs: 1800,
+};
+
+const BOOK_TRACKING = {
+    // 归一化坐标系下允许继续认为是同一本候选书脊的最大跳变距离。
+    maxNormalizedJump: 0.18,
+    // 未锁定候选时，优先选择画面中心附近、置信度高、面积较大的书脊。
+    centerWeight: 0.55,
+    confidenceWeight: 0.35,
+    areaWeight: 0.1,
 };
 
 const BACKEND_SIZE = 640;
@@ -68,6 +81,7 @@ function resetArrowPose() {
     arrowPose.renderY = 0;
     arrowPose.hasTarget = false;
     arrowPose.hasRender = false;
+    trackedBook = null;
 }
 
 function setArrowDisplay(display) {
@@ -234,12 +248,61 @@ export function updateArrow(x, y, isNormalized = false) {
     arrowPose.targetX = sx;
     arrowPose.targetY = sy;
     arrowPose.hasTarget = true;
+    lastDetectionAt = Date.now();
     setArrowDisplay('block');
 }
 
 export function hideArrow() {
     setArrowDisplay('none');
     resetArrowPose();
+}
+
+function hideArrowIfTargetLost() {
+    if (!arrowPose.hasTarget) return;
+
+    if (Date.now() - lastDetectionAt > ARROW_SMOOTHING.lostTargetGraceMs) {
+        hideArrow();
+    }
+}
+
+function getBookArea(book) {
+    return (book.normalized_w || 0) * (book.normalized_h || 0);
+}
+
+function getNormalizedDistance(a, b) {
+    return Math.hypot(a.normalized_x - b.normalized_x, a.normalized_y - b.normalized_y);
+}
+
+function scoreInitialBook(book) {
+    const centerDistance = Math.hypot(book.normalized_x - 0.5, book.normalized_y - 0.5);
+    const centerScore = Math.max(0, 1 - centerDistance / Math.SQRT1_2);
+    const confidence = book.confidence || 0;
+    const areaScore = Math.min(1, getBookArea(book) / 0.2);
+
+    return centerScore * BOOK_TRACKING.centerWeight
+        + confidence * BOOK_TRACKING.confidenceWeight
+        + areaScore * BOOK_TRACKING.areaWeight;
+}
+
+function selectTrackedBook(list) {
+    if (!list?.length) return null;
+
+    if (trackedBook) {
+        const nearest = list
+            .map(book => ({ book, distance: getNormalizedDistance(book, trackedBook) }))
+            .sort((a, b) => a.distance - b.distance)[0];
+
+        if (nearest && nearest.distance <= BOOK_TRACKING.maxNormalizedJump) {
+            trackedBook = nearest.book;
+            return trackedBook;
+        }
+    }
+
+    trackedBook = list
+        .map(book => ({ book, score: scoreInitialBook(book) }))
+        .sort((a, b) => b.score - a.score)[0]?.book || null;
+
+    return trackedBook;
 }
 
 function drawBookBox(book) {
@@ -285,21 +348,35 @@ function drawBookBox(book) {
     return box;
 }
 
-// 先清空再重绘
-export function clearAllBookBoxes() {
+function clearBookBoxesOnly() {
     document.querySelectorAll('.book-box').forEach(b => b.remove());
+}
+
+// 先清空再重绘
+export function clearAllBookBoxes({ keepArrow = false } = {}) {
+    clearBookBoxesOnly();
     lastBookList = [];
-    hideArrow();
+    if (keepArrow) {
+        hideArrowIfTargetLost();
+    } else {
+        hideArrow();
+    }
 }
 
 export function drawBookList(list) {
-    clearAllBookBoxes();
-    if (!list?.length) return;
+    clearBookBoxesOnly();
+    if (!list?.length) {
+        clearAllBookBoxes({ keepArrow: true });
+        return;
+    }
 
     lastBookList = [...list];
     list.forEach(book => document.body.appendChild(drawBookBox(book)));
 
-    const pos = backendToScreen(list[0].normalized_x, list[0].normalized_y);
+    const targetBook = selectTrackedBook(list);
+    if (!targetBook) return;
+
+    const pos = backendToScreen(targetBook.normalized_x, targetBook.normalized_y);
     updateArrow(pos.x, pos.y);
 }
 
@@ -354,7 +431,7 @@ export async function fetchData() {
             status.innerHTML = `✅共${data.data.result.length}本`;
             debug.innerHTML = `${data.data.result[0].title?.slice(0,12)} ${Math.round(data.data.result[0].confidence*100)}%`;
         } else {
-            clearAllBookBoxes();
+            clearAllBookBoxes({ keepArrow: true });
             status.innerHTML = "扫描";
             debug.innerHTML = data.message || "未检测书籍";
         }
