@@ -11,7 +11,6 @@ Copyright (C) 2026 书途视界 All Rights Reserved.
 from sqlalchemy import Column, Integer, String, Boolean, DateTime
 from models.base import BaseModel
 
-
 class Admin(BaseModel):
     """
     管理员账号表。

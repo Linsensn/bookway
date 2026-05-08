@@ -46,12 +46,30 @@ class ErrorCode(int, Enum):
         WEAK_FEATURE_WARN (int): 10003, 弱特征警告，正在降级识别。
         OCR_TEXT_EMPTY (int): 10004, OCR 未提取到有效文字。
         BOOK_NOT_FOUND (int): 10005, 三级检索均未命中目标。
+
         BUSINESS_PARAM_ERROR (int): 20001, 客户端传参格式错误。
         PAYLOAD_TOO_LARGE (int): 20002, 上传图像二进制流体积过大。
         METHOD_NOT_ALLOW (int): 20003, HTTP 请求方法不支持。
         ADMIN_NOT_FOUND (int): 20004, 目标管理员不存在。
-        ADMIN_ALREADY_EXISTS (int): 20005, 该用户名已被占用。
-        CANT_DELETE_SELF (int): 20006, 系统禁止删除当前登录的账号。
+        ADMIN_ALREADY_DELETED (int): 20005, 该管理员已被删除。
+        ADMIN_CANT_DELETE (int): 20006, 系统禁止删除正常状态的账号。
+        ADMIN_ALREADY_EXISTS (int): 20007, 该用户名已被占用。
+        CANT_DELETE_SELF (int): 20008, 系统禁止删除当前登录的账号。
+        ADMIN_PERMISSION_DENIED (int): 20009, 管理员权限不足，拒绝访问。
+
+        BOOK_NOT_EXISTS (int): 20110, 书籍不存在。
+        BOOK_ALREADY_EXISTS (int): 20111, 书籍已存在。
+
+        PENDING_BOOK_NOT_EXISTS (int): 20212, 待审核记录不存在。
+        PENDING_BOOK_ALREADY_REVIEWED (int): 20213, 该记录已审核，不能重复操作。
+        REJECTED_REASON_REQUIRED (int): 20214, 驳回操作必须提供理由。
+
+        CATEGORY_ALREADY_EXISTS (int): 20301, 分类已存在。
+        CATEGORY_HAS_BOOKS (int): 20302, 该分类下存在书籍或待审核记录，禁止删除。
+        CATEGORY_NOT_FOUND (int): 20303, 分类不存在。
+
+        DEVEICE_NOT_FOUND (int): 20401, 设备不存在。
+
         LLM_RECOMMEND_BUSY (int): 30001, 大模型个性化推荐服务资源繁忙。
         LLM_VALIDATION_FAILED (int): 30002, 大模型语义校验熔断失效。
         CONCURRENCY_LIMIT (int): 30003, 系统并发限流。
@@ -68,10 +86,26 @@ class ErrorCode(int, Enum):
     BUSINESS_PARAM_ERROR = 20001
     PAYLOAD_TOO_LARGE = 20002
     METHOD_NOT_ALLOW = 20003
-    ADMIN_NOT_FOUND = 20004
-    ADMIN_ALREADY_EXISTS = 20005
-    CANT_DELETE_SELF = 20006
-    
+    ADMIN_NOT_EXISTS = 20004
+    ADMIN_ALREADY_DELETED = 20005
+    ADMIN_CANT_DELETE = 20006
+    ADMIN_ALREADY_EXISTS = 20007
+    CANT_DELETE_SELF = 20008
+    ADMIN_PERMISSION_DENIED = 20009
+
+    BOOK_NOT_EXISTS = 20101
+    BOOK_ALREADY_EXISTS = 20102
+
+    PENDING_BOOK_NOT_EXISTS = 20201
+    PENDING_BOOK_ALREADY_REVIEWED = 20202
+    REJECTED_REASON_REQUIRED = 20203
+
+    CATEGORY_ALREADY_EXISTS = 20301
+    CATEGORY_HAS_BOOKS = 20302
+    CATEGORY_NOT_FOUND = 20303
+
+    DEVEICE_NOT_FOUND = 20401
+
     LLM_RECOMMEND_BUSY = 30001
     LLM_VALIDATION_FAILED = 30002
     CONCURRENCY_LIMIT = 30003
@@ -90,7 +124,27 @@ ERROR_MESSAGES = {
     ErrorCode.BUSINESS_PARAM_ERROR: "业务级参数格式错误",
     ErrorCode.PAYLOAD_TOO_LARGE: "上传图像体积过大",
     ErrorCode.METHOD_NOT_ALLOW: "请求方法不支持",
-    
+
+    ErrorCode.ADMIN_NOT_EXISTS: "管理员不存在",
+    ErrorCode.ADMIN_ALREADY_DELETED: "该账号已注销",
+    ErrorCode.ADMIN_CANT_DELETE: "该账号处于正常状态，无需撤销注销",
+    ErrorCode.ADMIN_ALREADY_EXISTS: "管理员用户名已存在",
+    ErrorCode.CANT_DELETE_SELF: "系统禁止删除当前登录的账号",
+    ErrorCode.ADMIN_PERMISSION_DENIED: "管理员权限不足，拒绝访问",
+
+    ErrorCode.BOOK_NOT_EXISTS: "书籍不存在",
+    ErrorCode.BOOK_ALREADY_EXISTS: "书籍已存在",
+
+    ErrorCode.PENDING_BOOK_NOT_EXISTS: "待审核记录不存在",
+    ErrorCode.PENDING_BOOK_ALREADY_REVIEWED: "该记录已审核，不能重复操作",
+    ErrorCode.REJECTED_REASON_REQUIRED: "请填写驳回原因",
+
+    ErrorCode.CATEGORY_ALREADY_EXISTS: "分类已存在",
+    ErrorCode.CATEGORY_HAS_BOOKS: "该分类下存在书籍或待审核记录，禁止删除",
+    ErrorCode.CATEGORY_NOT_FOUND: "分类不存在",
+
+    ErrorCode.DEVEICE_NOT_FOUND: "设备不存在",
+
     ErrorCode.LLM_RECOMMEND_BUSY: "推荐服务暂不可用",
     ErrorCode.LLM_VALIDATION_FAILED: "大模型语义校验失效",
     ErrorCode.CONCURRENCY_LIMIT: "当前请求人数较多，请稍候",
@@ -181,7 +235,7 @@ async def sqlalchemy_error_handler(request: Request, exc: SQLAlchemyError):
         "message": detail,
         "data": error_data or {}
     }
-    return JSONResponse(status_code=status.HTTP_500_INTERNAL_SERVER_ERROR, content=content)
+    return JSONResponse(status_code=status.HTTP_500_INTERNAL_SERVER_ERROR, content=jsonable_encoder(content))
 
 async def global_exception_handler(request: Request, exc: Exception):
     """
@@ -211,7 +265,7 @@ async def global_exception_handler(request: Request, exc: Exception):
         "message": "服务器内部开小差了，工程师正在火速抢修", 
         "data": error_data or {}
     }
-    return JSONResponse(status_code=status.HTTP_500_INTERNAL_SERVER_ERROR, content=content)
+    return JSONResponse(status_code=status.HTTP_500_INTERNAL_SERVER_ERROR, content=jsonable_encoder(content))
 
 async def http_exception_handler(request: Request, exc: HTTPException):
     """
@@ -234,7 +288,7 @@ async def http_exception_handler(request: Request, exc: HTTPException):
         "message": str(exc.detail), # 提取详细错误信息
         "data": {}
     }
-    return JSONResponse(status_code=exc.status_code, content=content)
+    return JSONResponse(status_code=exc.status_code, content=jsonable_encoder(content))
 
 async def validation_exception_handler(request: Request, exc: RequestValidationError):
     """
@@ -253,24 +307,21 @@ async def validation_exception_handler(request: Request, exc: RequestValidationE
     
     # 获取完整的错误列表
     errors = exc.errors()
+    error_details = []
+    for error in errors:
+        # 获取出错的字段路径，比如 ['header', 'authorization']
+        field = ".".join([str(loc) for loc in error["loc"]])
+        msg = error["msg"]
+        error_details.append(f"参数 {field}: {msg}")
     
-    # 提取第一个报错的字段名和错误信息，拼装成友好的提示语给前端弹窗
-    if errors:
-        error_field = errors[0].get("loc")[-1] if errors[0].get("loc") else "未知字段"
-        error_msg = errors[0].get("msg")
-        friendly_message = f"参数错误: [{error_field}] {error_msg}"
-    else:
-        friendly_message = "请求参数格式校验失败"
-
-    content = {
-        "code": status.HTTP_422_UNPROCESSABLE_ENTITY, # 422
-        "success": False,
-        "message": friendly_message,
-        "data": {"detail": errors} # 将完整的错误明细放进 data，方便调试
-    }
-    
+    # 将详细报错放入 data 中返回
     return JSONResponse(
-        status_code=status.HTTP_422_UNPROCESSABLE_ENTITY,
-        content=content
+        status_code=422, # 遵循 HTTP 状态码规范
+        content={
+            "code": 422,
+            "success": False,
+            "message": "请求参数格式校验失败",
+            "data": {"details": error_details}
+        }
     )
 

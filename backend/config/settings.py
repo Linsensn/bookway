@@ -38,9 +38,9 @@ class Settings(BaseSettings):
     # 数据库连接参数
     MYSQL_HOST: str = "127.0.0.1"
     MYSQL_PORT: int = 3306
-    MYSQL_DATABASE: str = "root"
-    MYSQL_PASSWORD: str = ""
-    MYSQL_USER: str = "bookway_dev"
+    MYSQL_USER: str = "root"
+    MYSQL_PASSWORD: str = "bookway@MySQL"
+    MYSQL_DATABASE: str = "bookway_dev"
     
     # 腾讯云大模型 API 密钥 (留空，强制要求在环境中配置)
     HUNYUAN_SECRET_ID: str = ""
@@ -48,9 +48,9 @@ class Settings(BaseSettings):
     LLM_ENABLED: bool = True  # 是否启用大模型推荐功能，默认为 True，生产环境建议通过环境变量控制
 
     # JWT 鉴权配置
-    JWT_SECRET_KEY: str = "bookway_super_secret_key_2026_fallback"  # 作为本地开发的保底默认值
+    JWT_SECRET_KEY: str = "bookway_super_secret_key_2026_fallback"
     JWT_ALGORITHM: str = "HS256"
-    ACCESS_TOKEN_EXPIRE_MINUTES: int = 1440  # 24小时有效期
+    ACCESS_TOKEN_EXPIRE_MINUTES: int = 1440
 
     @computed_field
     @property
