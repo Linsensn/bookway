@@ -257,7 +257,7 @@ export async function fetchData() {
 
         if (data.code === 200 && data.data?.result) {
             drawBookList(data.data.result);
-            status.innerHTML = `✅共${data.data.result.length}本`;
+            status.innerHTML = `共${data.data.result.length}本`;
             debug.innerHTML = `${data.data.result[0].title?.slice(0,12)} ${Math.round(data.data.result[0].confidence*100)}%`;
         } else {
             clearAllBookBoxes();

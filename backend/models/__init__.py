@@ -13,6 +13,7 @@ from models.book import Book
 from models.device import Device
 from models.pending_book import PendingBook, PendingBookStatus
 from models.admin import Admin
+from models.category import Category
 from models.search_log import SearchLog, SearchResultType
 
 __all__ = [
@@ -24,4 +25,5 @@ __all__ = [
     "Admin",
     "SearchLog",
     "SearchResultType",
+    "Category"
 ]
