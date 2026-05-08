@@ -16,6 +16,16 @@ let pollingInterval = null;
 let deviceId = null;
 let lastBookList = [];
 let videoElement = null;
+let arrowAnimationId = null;
+
+const arrowPose = {
+    targetX: 0,
+    targetY: 0,
+    renderX: 0,
+    renderY: 0,
+    hasTarget: false,
+    hasRender: false,
+};
 
 const ARROW_SMOOTHING = {
     // 指数低通滤波系数：越小越稳，越大越跟手。
@@ -49,6 +59,58 @@ function smoothPoint(current, target, config = ARROW_SMOOTHING) {
         x: lowPassValue(current.x, target.x, alpha),
         y: lowPassValue(current.y, target.y, alpha),
     };
+}
+
+function resetArrowPose() {
+    arrowPose.targetX = 0;
+    arrowPose.targetY = 0;
+    arrowPose.renderX = 0;
+    arrowPose.renderY = 0;
+    arrowPose.hasTarget = false;
+    arrowPose.hasRender = false;
+}
+
+function setArrowDisplay(display) {
+    if (!arrowHead || !arrowShaft) return;
+    arrowHead.style.display = display;
+    arrowShaft.style.display = display;
+}
+
+function renderArrowAt(x, y) {
+    if (!arrowHead || !arrowShaft) return;
+
+    arrowHead.style.left = x + 'px';
+    arrowHead.style.top = y + 'px';
+
+    arrowShaft.style.left = x + 'px';
+    arrowShaft.style.top = y + 'px';
+}
+
+function startArrowAnimation() {
+    if (arrowAnimationId) return;
+
+    const tick = () => {
+        if (arrowPose.hasTarget) {
+            if (!arrowPose.hasRender) {
+                arrowPose.renderX = arrowPose.targetX;
+                arrowPose.renderY = arrowPose.targetY;
+                arrowPose.hasRender = true;
+            } else {
+                const smoothed = smoothPoint(
+                    { x: arrowPose.renderX, y: arrowPose.renderY },
+                    { x: arrowPose.targetX, y: arrowPose.targetY }
+                );
+                arrowPose.renderX = smoothed.x;
+                arrowPose.renderY = smoothed.y;
+            }
+
+            renderArrowAt(arrowPose.renderX, arrowPose.renderY);
+        }
+
+        arrowAnimationId = requestAnimationFrame(tick);
+    };
+
+    arrowAnimationId = requestAnimationFrame(tick);
 }
 
 function getDeviceId() {
@@ -125,6 +187,7 @@ export function initArrow(video) {
         z-index: 9999;
         pointer-events: none;
         filter: drop-shadow(0 0 8px #ff3366);
+        will-change: left, top;
         display: none;
     `;
     document.body.appendChild(arrowHead);
@@ -142,9 +205,13 @@ export function initArrow(video) {
         z-index: 9998;
         pointer-events: none;
         border-radius: 2px;
+        will-change: left, top;
         display: none;
     `;
     document.body.appendChild(arrowShaft);
+
+    resetArrowPose();
+    startArrowAnimation();
 
     console.log(" AR 全屏精准系统已启动");
     return true;
@@ -152,6 +219,7 @@ export function initArrow(video) {
 
 export function updateArrow(x, y, isNormalized = false) {
     if (!arrowHead || !arrowShaft) return;
+    startArrowAnimation();
 
     let sx, sy;
     if (isNormalized) {
@@ -163,18 +231,15 @@ export function updateArrow(x, y, isNormalized = false) {
         sy = y;
     }
 
-    arrowHead.style.left = sx + 'px';
-    arrowHead.style.top = sy + 'px';
-    arrowHead.style.display = 'block';
-
-    arrowShaft.style.left = sx + 'px';
-    arrowShaft.style.top = sy + 'px';
-    arrowShaft.style.display = 'block';
+    arrowPose.targetX = sx;
+    arrowPose.targetY = sy;
+    arrowPose.hasTarget = true;
+    setArrowDisplay('block');
 }
 
 export function hideArrow() {
-    arrowHead.style.display = 'none';
-    arrowShaft.style.display = 'none';
+    setArrowDisplay('none');
+    resetArrowPose();
 }
 
 function drawBookBox(book) {
@@ -307,4 +372,8 @@ export function startApiPolling() {
 
 export function stopApiPolling() {
     clearInterval(pollingInterval);
+    if (arrowAnimationId) {
+        cancelAnimationFrame(arrowAnimationId);
+        arrowAnimationId = null;
+    }
 } 
