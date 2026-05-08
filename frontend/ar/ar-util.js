@@ -5,7 +5,9 @@
  * @File    : frontend\ar\ar-util.js
  * @Author  : 孔令哲
  * @Date    : 2026-04-20 21:20:52
- * @Desc    : 在此处输入模块功能描述
+ * @Desc    : AR 识别页工具模块。负责摄像头画面坐标映射、书脊检测框绘制、
+ *            AR 屏幕箭头 DOM 渲染、箭头低通滤波工具，
+ *            以及周期性调用后端 YOLO 识别接口获取书脊归一化坐标。
  */
 
 let arrowHead = null;
@@ -15,12 +17,39 @@ let deviceId = null;
 let lastBookList = [];
 let videoElement = null;
 
+const ARROW_SMOOTHING = {
+    // 指数低通滤波系数：越小越稳，越大越跟手。
+    followAlpha: 0.22,
+    // 目标跳变较大时提高跟随速度，避免箭头拖影过长。
+    snapAlpha: 0.65,
+    snapDistance: 220,
+};
+
 const BACKEND_SIZE = 640;
 
 export const API_CONFIG = {
     url: "http://localhost:8000/api/v1/cv/recognize",
     interval: 1200,
 };
+
+function getLowPassAlpha(distance, config = ARROW_SMOOTHING) {
+    return distance > config.snapDistance ? config.snapAlpha : config.followAlpha;
+}
+
+function lowPassValue(current, target, alpha) {
+    return current + (target - current) * alpha;
+}
+
+function smoothPoint(current, target, config = ARROW_SMOOTHING) {
+    const dx = target.x - current.x;
+    const dy = target.y - current.y;
+    const alpha = getLowPassAlpha(Math.hypot(dx, dy), config);
+
+    return {
+        x: lowPassValue(current.x, target.x, alpha),
+        y: lowPassValue(current.y, target.y, alpha),
+    };
+}
 
 function getDeviceId() {
     let id = localStorage.getItem('bookway_device_id');
