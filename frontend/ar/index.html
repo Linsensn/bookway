@@ -1,0 +1,51 @@
+<!--
+Copyright (C) 2026 书途视界 All Rights Reserved.
+
+@Project : 书途 (BookWay)
+@File    : frontend\ar\index.html
+@Author  : 孔令哲
+@Date    : 2026-04-20 21:26:44
+@Desc    : 增加了前端响应式设计，以及AR图书识别与可视化导航
+-->
+
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0, user-scalable=no, viewport-fit=cover">
+    <meta http-equiv="Cache-Control" content="no-cache, no-store, must-revalidate">
+    <meta http-equiv="Pragma" content="no-cache">
+    <meta http-equiv="Expires" content="0">
+    <title>书途AR - 智能图书识别</title>
+    <link rel="stylesheet" href="/ar/ar.css">
+</head>
+<body>
+
+<video id="camera-video" autoplay playsinline muted></video>
+
+<div class="status-bar">
+    <span class="status-text" id="status">初始化</span>
+    <span class="status-badge">书途AR</span>
+</div>
+
+<div class="control-bar">
+    <div class="debug-text" id="debug">就绪</div>
+    <button id="centerBtn" class="secondary">中心</button>
+    <button id="randomBtn">随机</button>
+    <button id="clearBtn" class="clear">清除</button>
+    <div class="coord-group">
+        <label>X</label>
+        <input type="number" id="manualX" value="375" step="1">
+        <label>Y</label>
+        <input type="number" id="manualY" value="667" step="1">
+        <button id="manualBtn">→</button>
+    </div>
+</div>
+
+<div class="landscape-hint" id="landscapeHint">
+    请将手机竖屏使用
+</div>
+
+<script type="module" src="/ar/ar.js"></script>
+</body>
+</html>
