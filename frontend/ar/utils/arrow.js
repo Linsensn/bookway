@@ -10,7 +10,7 @@
 
 import { setVideoElement } from './coordinate.js'
 import { backendToScreen } from './coordinate.js'
-import { hideArrowIfTargetLost } from './book.js'
+import { hideArrowIfTargetLost, resetTrackedBook } from './book.js'
 
 let arrowHead = null;
 let arrowShaft = null;
@@ -40,6 +40,7 @@ function smoothPoint(current, target) {
     return { x: lowPassValue(current.x, target.x, alpha), y: lowPassValue(current.y, target.y, alpha) };
 }
 
+// 这里已经正确：只重置箭头，不清空 trackedBook
 function resetArrowPose() {
     arrowPose.targetX = 0; arrowPose.targetY = 0; arrowPose.renderX = 0; arrowPose.renderY = 0;
     arrowPose.hasTarget = false; arrowPose.hasRender = false;
@@ -131,4 +132,4 @@ export function stopArrowAnimation() {
 }
 
 export { clearAllBookBoxes } from './book.js'
-export { hideArrowIfTargetLost }
+export { hideArrowIfTargetLost, resetTrackedBook }

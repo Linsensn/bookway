@@ -12,7 +12,7 @@ import { backendToScreen } from './coordinate.js'
 import { updateArrow, hideArrow } from './arrow.js'
 
 let lastBookList = [];
-let trackedBook = null;
+export let trackedBook = null; // 导出
 
 export const BOOK_TRACKING = {
     maxNormalizedJump: 0.18, centerWeight: 0.55, confidenceWeight: 0.35, areaWeight: 0.1
@@ -68,8 +68,16 @@ export function hideArrowIfTargetLost() {
     if (Date.now() - lastDetectionAt > 1800) hideArrow();
 }
 
+// 重置书脊锁定（单独函数）
+export function resetTrackedBook() {
+    trackedBook = null;
+}
+
 export function clearAllBookBoxes(keepArrow = false) {
     clearBookBoxesOnly();
     lastBookList = [];
-    if (!keepArrow) hideArrow();
+    if (!keepArrow) {
+        hideArrow();
+        resetTrackedBook(); // 只有这里清空锁定
+    }
 }
