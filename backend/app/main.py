@@ -23,7 +23,9 @@ from fastapi import HTTPException
 from utils.exceptions import CustomAPIException, custom_api_exception_handler
 from utils.exceptions import global_exception_handler, sqlalchemy_error_handler
 from utils.exceptions import http_exception_handler, validation_exception_handler
+
 from routers import health
+from routers.admin import admin_router
 
 # 初始化并获取 logger 实例
 logger = setup_logger()
@@ -124,10 +126,7 @@ app.add_exception_handler(RequestValidationError, validation_exception_handler)
 app.add_exception_handler(Exception, global_exception_handler)
 
 # 挂载所有业务路由
-# 将 health.py 里的路由插进来
 app.include_router(health.router, prefix="/api/v1")
-
-# 追加路由
 from routers.admin import admin_router
 app.include_router(admin_router, prefix="/api/v1/admin")
 from routers.cv import cv_router

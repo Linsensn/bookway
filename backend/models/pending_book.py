@@ -8,13 +8,21 @@ Copyright (C) 2026 书途视界 All Rights Reserved.
 @Desc    : 待确认书库模型，用于隔离大模型幻觉数据，由算法自动创建，需管理员审核后才能流转至正式馆藏。
 """
 
-from sqlalchemy import Column, Integer, String, Text, Enum, Date
+from sqlalchemy import Column, Integer, String, Text, Enum, Date, ForeignKey
 from models.base import BaseModel
 import enum
-
+from sqlalchemy.orm import relationship
 
 class PendingBookStatus(str, enum.Enum):
-    """待确认书籍的状态枚举"""
+    """
+    待确认书籍的状态枚举
+
+    Attributes:
+        PENDING: 待审核
+        APPROVED: 已通过，待迁移
+        REJECTED: 已驳回
+
+    """
     PENDING = "pending"       # 待审核
     APPROVED = "approved"     # 已通过，待迁移
     REJECTED = "rejected"     # 已驳回
@@ -33,10 +41,9 @@ class PendingBook(BaseModel):
         isbn (str): ISBN（可能为空，由大模型生成）
         publisher (str): 出版社名称
         publish_date (str): 出版日期
-        location (str): 推测的馆藏位置
         cover_url (str): 封面图片URL
         summary (str): 大模型生成的图书简介
-        category (str): 图书分类
+        category_id (int): 分类ID
         status (enum): 审核状态，pending/approved/rejected
         rejected_reason (str): 驳回原因
         search_keyword (str): 触发此记录的搜索关键词
@@ -50,10 +57,10 @@ class PendingBook(BaseModel):
     isbn = Column(String(20), nullable=True, comment="ISBN")
     publisher = Column(String(255), nullable=True, comment="出版社名称")
     publish_date = Column(Date, nullable=True, comment="出版日期")
-    location = Column(String(100), nullable=True, comment="推测的馆藏位置")
     cover_url = Column(Text, nullable=True, comment="封面图片URL")
     summary = Column(Text, nullable=True, comment="大模型生成的简介")
-    category = Column(String(100), nullable=True, comment="图书分类")
+    category_id = Column(Integer, ForeignKey("categories.id"), nullable=True, comment="分类ID")
+    category = relationship("Category", back_populates="pending_books")
     status = Column(Enum(PendingBookStatus), default=PendingBookStatus.PENDING, comment="审核状态")
     rejected_reason = Column(Text, nullable=True, comment="驳回原因")
     search_keyword = Column(String(255), nullable=True, comment="触发搜索关键词")
