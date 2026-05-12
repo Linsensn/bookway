@@ -3,7 +3,7 @@
  *
  * @Project : 书途 (BookWay)
  * @File    : frontend\ar\ar.js
- * @Author  ：孔令哲
+ * @Author  : 孔令哲
  * @Date    : 2026-05-10 15:15:16
  * @Desc    : AR页面主逻辑入口
  */
@@ -17,6 +17,7 @@ const debugDiv = document.getElementById('debug');
 const landscapeHint = document.getElementById('landscapeHint');
 
 let currentStream = null;
+let pollingActive = false;
 
 async function lockPortrait() {
     try {
@@ -32,6 +33,14 @@ async function lockPortrait() {
 function checkOrientation() {
     const isLandscape = window.innerWidth > window.innerHeight;
     landscapeHint.style.display = isLandscape ? "flex" : "none";
+}
+
+function restoreStatus() {
+    if (pollingActive) {
+        statusDiv.innerHTML = '识别中';
+    } else {
+        statusDiv.innerHTML = '就绪';
+    }
 }
 
 async function startCamera() {
@@ -73,7 +82,7 @@ function bindTestButtons() {
         updateArrow(x, y);
         debugDiv.innerHTML = `中心 ${Math.round(x)},${Math.round(y)}`;
         statusDiv.innerHTML = '中心';
-        setTimeout(() => statusDiv.innerHTML = '就绪', 1500);
+        setTimeout(() => restoreStatus(), 1500);
     };
 
     document.getElementById('randomBtn').onclick = () => {
@@ -82,14 +91,14 @@ function bindTestButtons() {
         updateArrow(x, y);
         debugDiv.innerHTML = `随机 ${Math.round(x)},${Math.round(y)}`;
         statusDiv.innerHTML = '随机';
-        setTimeout(() => statusDiv.innerHTML = '就绪', 1500);
+        setTimeout(() => restoreStatus(), 1500);
     };
 
     document.getElementById('clearBtn').onclick = () => {
         clearAllBookBoxes();
         debugDiv.innerHTML = '已清除';
         statusDiv.innerHTML = '清除';
-        setTimeout(() => statusDiv.innerHTML = '就绪', 1500);
+        setTimeout(() => restoreStatus(), 1500);
     };
 
     document.getElementById('manualBtn').onclick = () => {
@@ -99,7 +108,7 @@ function bindTestButtons() {
             updateArrow(x, y);
             debugDiv.innerHTML = `手动 ${x},${y}`;
             statusDiv.innerHTML = '手动';
-            setTimeout(() => statusDiv.innerHTML = '就绪', 1500);
+            setTimeout(() => restoreStatus(), 1500);
         }
     };
 }
@@ -110,19 +119,23 @@ async function init() {
     window.addEventListener('resize', checkOrientation);
     window.addEventListener('orientationchange', checkOrientation);
 
-    initArrow(video);
     bindTestButtons();
 
+    // 先启动摄像头，等待流就绪后再初始化箭头
     const cameraReady = await startCamera();
     if (cameraReady) {
-        setTimeout(() => {
-            startApiPolling();
-            statusDiv.innerHTML = '识别中';
-        }, 1000);
+        // 摄像头已就绪，video 元数据已加载完成
+        initArrow(video);
+        
+        // 启动轮询
+        pollingActive = true;
+        startApiPolling();
+        statusDiv.innerHTML = '识别中';
     }
 }
 
 window.addEventListener('beforeunload', () => {
+    pollingActive = false;
     stopApiPolling();
     if (currentStream) currentStream.getTracks().forEach(t => t.stop());
 });
