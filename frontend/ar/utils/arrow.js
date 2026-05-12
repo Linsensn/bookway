@@ -10,12 +10,13 @@
 
 import { setVideoElement } from './coordinate.js'
 import { backendToScreen } from './coordinate.js'
-import { hideArrowIfTargetLost, resetTrackedBook } from './book.js'
+import { resetTrackedBook } from './book.js'
 
 let arrowHead = null;
 let arrowShaft = null;
 let arrowAnimationId = null;
 let lastDetectionAt = 0;
+let lostTargetCheckInterval = null;
 
 const arrowPose = {
     targetX: 0, targetY: 0, renderX: 0, renderY: 0, hasTarget: false, hasRender: false
@@ -40,10 +41,13 @@ function smoothPoint(current, target) {
     return { x: lowPassValue(current.x, target.x, alpha), y: lowPassValue(current.y, target.y, alpha) };
 }
 
-// 这里已经正确：只重置箭头，不清空 trackedBook
 function resetArrowPose() {
-    arrowPose.targetX = 0; arrowPose.targetY = 0; arrowPose.renderX = 0; arrowPose.renderY = 0;
-    arrowPose.hasTarget = false; arrowPose.hasRender = false;
+    arrowPose.targetX = 0; 
+    arrowPose.targetY = 0; 
+    arrowPose.renderX = 0; 
+    arrowPose.renderY = 0;
+    arrowPose.hasTarget = false; 
+    arrowPose.hasRender = false;
 }
 
 function setArrowDisplay(display) {
@@ -80,6 +84,22 @@ function startArrowAnimation() {
     arrowAnimationId = requestAnimationFrame(tick);
 }
 
+function startLostTargetCheck() {
+    if (lostTargetCheckInterval) return;
+    lostTargetCheckInterval = setInterval(() => {
+        if (arrowPose.hasTarget && (Date.now() - lastDetectionAt) > ARROW_SMOOTHING.lostTargetGraceMs) {
+            hideArrow();
+        }
+    }, 500);
+}
+
+function stopLostTargetCheck() {
+    if (lostTargetCheckInterval) {
+        clearInterval(lostTargetCheckInterval);
+        lostTargetCheckInterval = null;
+    }
+}
+
 export function initArrow(video) {
     setVideoElement(video);
     if (arrowHead) arrowHead.remove();
@@ -106,6 +126,7 @@ export function initArrow(video) {
 
     resetArrowPose();
     startArrowAnimation();
+    startLostTargetCheck();
 }
 
 export function updateArrow(x, y, isNormalized = false) {
@@ -113,7 +134,9 @@ export function updateArrow(x, y, isNormalized = false) {
     startArrowAnimation();
     let sx = x, sy = y;
     if (isNormalized) {
-        const p = backendToScreen(x, y); sx = p.x; sy = p.y;
+        const p = backendToScreen(x, y); 
+        sx = p.x; 
+        sy = p.y;
     }
     arrowPose.targetX = sx;
     arrowPose.targetY = sy;
@@ -128,8 +151,17 @@ export function hideArrow() {
 }
 
 export function stopArrowAnimation() {
-    if (arrowAnimationId) { cancelAnimationFrame(arrowAnimationId); arrowAnimationId = null; }
+    if (arrowAnimationId) { 
+        cancelAnimationFrame(arrowAnimationId); 
+        arrowAnimationId = null;
+    }
+    stopLostTargetCheck();
+    hideArrow();
+}
+
+// 导出供外部获取最后检测时间（可选）
+export function getLastDetectionAt() {
+    return lastDetectionAt;
 }
 
 export { clearAllBookBoxes } from './book.js'
-export { hideArrowIfTargetLost, resetTrackedBook }

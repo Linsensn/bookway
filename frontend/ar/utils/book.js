@@ -12,14 +12,22 @@ import { backendToScreen } from './coordinate.js'
 import { updateArrow, hideArrow } from './arrow.js'
 
 let lastBookList = [];
-export let trackedBook = null; // 导出
+export let trackedBook = null;
 
 export const BOOK_TRACKING = {
-    maxNormalizedJump: 0.18, centerWeight: 0.55, confidenceWeight: 0.35, areaWeight: 0.1
+    maxNormalizedJump: 0.18, 
+    centerWeight: 0.55, 
+    confidenceWeight: 0.35, 
+    areaWeight: 0.1
 };
 
-function getBookArea(book) { return (book.normalized_w || 0) * (book.normalized_h || 0); }
-function getNormalizedDistance(a, b) { return Math.hypot(a.normalized_x - b.normalized_x, a.normalized_y - b.normalized_y); }
+function getBookArea(book) { 
+    return (book.normalized_w || 0) * (book.normalized_h || 0); 
+}
+
+function getNormalizedDistance(a, b) { 
+    return Math.hypot(a.normalized_x - b.normalized_x, a.normalized_y - b.normalized_y); 
+}
 
 function scoreInitialBook(book) {
     const centerDistance = Math.hypot(book.normalized_x - 0.5, book.normalized_y - 0.5);
@@ -33,7 +41,10 @@ function selectTrackedBook(list) {
     if (!list?.length) return null;
     if (trackedBook) {
         const nearest = list.map(b => ({ b, d: getNormalizedDistance(b, trackedBook) })).sort((a, b) => a.d - b.d)[0];
-        if (nearest && nearest.d <= 0.18) { trackedBook = nearest.b; return trackedBook; }
+        if (nearest && nearest.d <= 0.18) { 
+            trackedBook = nearest.b; 
+            return trackedBook; 
+        }
     }
     trackedBook = list.map(b => ({ b, s: scoreInitialBook(b) })).sort((a, b) => b.s - a.s)[0]?.b || null;
     return trackedBook;
@@ -53,22 +64,26 @@ function drawBookBox(book) {
     return box;
 }
 
-function clearBookBoxesOnly() { document.querySelectorAll('.book-box').forEach(b => b.remove()); }
+function clearBookBoxesOnly() { 
+    document.querySelectorAll('.book-box').forEach(b => b.remove()); 
+}
 
 export function drawBookList(list) {
     clearBookBoxesOnly();
-    if (!list?.length) { clearAllBookBoxes(true); return; }
+    if (!list?.length) { 
+        clearAllBookBoxes(true); 
+        return; 
+    }
     lastBookList = [...list];
     list.forEach(b => document.body.appendChild(drawBookBox(b)));
     const target = selectTrackedBook(list);
-    if (target) { const p = backendToScreen(target.normalized_x, target.normalized_y); updateArrow(p.x, p.y); }
+    if (target) { 
+        const p = backendToScreen(target.normalized_x, target.normalized_y); 
+        updateArrow(p.x, p.y);
+    }
 }
 
-export function hideArrowIfTargetLost() {
-    if (Date.now() - lastDetectionAt > 1800) hideArrow();
-}
-
-// 重置书脊锁定（单独函数）
+// 重置书籍锁定
 export function resetTrackedBook() {
     trackedBook = null;
 }
@@ -78,6 +93,6 @@ export function clearAllBookBoxes(keepArrow = false) {
     lastBookList = [];
     if (!keepArrow) {
         hideArrow();
-        resetTrackedBook(); // 只有这里清空锁定
+        resetTrackedBook();
     }
 }
