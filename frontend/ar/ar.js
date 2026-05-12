@@ -18,6 +18,7 @@ const landscapeHint = document.getElementById('landscapeHint');
 
 let currentStream = null;
 let pollingActive = false;
+let pendingStatusTimer = null;
 
 async function lockPortrait() {
     try {
@@ -35,12 +36,26 @@ function checkOrientation() {
     landscapeHint.style.display = isLandscape ? "flex" : "none";
 }
 
+// 恢复真实状态
 function restoreStatus() {
+    if (pendingStatusTimer) {
+        clearTimeout(pendingStatusTimer);
+        pendingStatusTimer = null;
+    }
     if (pollingActive) {
         statusDiv.innerHTML = '识别中';
     } else {
         statusDiv.innerHTML = '就绪';
     }
+}
+
+// 临时显示状态，指定时间后恢复真实状态
+function setTemporaryStatus(text, duration = 1500) {
+    if (pendingStatusTimer) {
+        clearTimeout(pendingStatusTimer);
+    }
+    statusDiv.innerHTML = text;
+    pendingStatusTimer = setTimeout(() => restoreStatus(), duration);
 }
 
 async function startCamera() {
@@ -81,8 +96,7 @@ function bindTestButtons() {
         const y = window.innerHeight / 2;
         updateArrow(x, y);
         debugDiv.innerHTML = `中心 ${Math.round(x)},${Math.round(y)}`;
-        statusDiv.innerHTML = '中心';
-        setTimeout(() => restoreStatus(), 1500);
+        setTemporaryStatus('中心');
     };
 
     document.getElementById('randomBtn').onclick = () => {
@@ -90,15 +104,13 @@ function bindTestButtons() {
         const y = Math.random() * window.innerHeight;
         updateArrow(x, y);
         debugDiv.innerHTML = `随机 ${Math.round(x)},${Math.round(y)}`;
-        statusDiv.innerHTML = '随机';
-        setTimeout(() => restoreStatus(), 1500);
+        setTemporaryStatus('随机');
     };
 
     document.getElementById('clearBtn').onclick = () => {
         clearAllBookBoxes();
         debugDiv.innerHTML = '已清除';
-        statusDiv.innerHTML = '清除';
-        setTimeout(() => restoreStatus(), 1500);
+        setTemporaryStatus('清除');
     };
 
     document.getElementById('manualBtn').onclick = () => {
@@ -107,8 +119,7 @@ function bindTestButtons() {
         if (!isNaN(x) && !isNaN(y)) {
             updateArrow(x, y);
             debugDiv.innerHTML = `手动 ${x},${y}`;
-            statusDiv.innerHTML = '手动';
-            setTimeout(() => restoreStatus(), 1500);
+            setTemporaryStatus('手动');
         }
     };
 }
@@ -121,13 +132,11 @@ async function init() {
 
     bindTestButtons();
 
-    // 先启动摄像头，等待流就绪后再初始化箭头
     const cameraReady = await startCamera();
     if (cameraReady) {
-        // 摄像头已就绪，video 元数据已加载完成
         initArrow(video);
         
-        // 启动轮询
+        // 启动轮询并标记状态
         pollingActive = true;
         startApiPolling();
         statusDiv.innerHTML = '识别中';
@@ -136,6 +145,9 @@ async function init() {
 
 window.addEventListener('beforeunload', () => {
     pollingActive = false;
+    if (pendingStatusTimer) {
+        clearTimeout(pendingStatusTimer);
+    }
     stopApiPolling();
     if (currentStream) currentStream.getTracks().forEach(t => t.stop());
 });
