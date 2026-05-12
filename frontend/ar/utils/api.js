@@ -13,21 +13,57 @@ import { drawBookList } from './book.js'
 import { stopArrowAnimation } from './arrow.js'
 
 export const API_CONFIG = { url: "http://localhost:8000/api/v1/cv/recognize", interval: 1200 };
-let pollingInterval = null;
+
+let pollingTimeout = null;
+let isRequesting = false;
+let requestSequence = 0;  // 请求序列号
+let lastProcessedSequence = 0;  // 最后处理的序列号
 const deviceId = getDeviceId();
 
 export async function fetchData() {
     const status = document.getElementById('status');
     const debug = document.getElementById('debug');
     const video = document.getElementById('camera-video');
-    if (video.readyState < 2) { debug.innerText = "等待摄像头"; return; }
+    
+    if (video.readyState < 2) { 
+        debug.innerText = "等待摄像头"; 
+        return;
+    }
+    
+    // 防止并发请求
+    if (isRequesting) {
+        debug.innerText = "请求中，跳过";
+        return;
+    }
+    
+    // 生成当前请求序列号
+    const currentSeq = ++requestSequence;
+    
     try {
+        isRequesting = true;
+        
         const blob = await captureImage(video);
         const fd = new FormData();
         fd.append('image', blob);
         fd.append('client_timestamp', Date.now());
-        const res = await fetch(API_CONFIG.url, { method: 'POST', headers: { 'X-Device-ID': deviceId }, body: fd });
+        
+        const res = await fetch(API_CONFIG.url, { 
+            method: 'POST', 
+            headers: { 'X-Device-ID': deviceId }, 
+            body: fd 
+        });
+        
         const data = await res.json();
+        
+        // 检查：只有最新的请求结果才处理
+        if (currentSeq < lastProcessedSequence) {
+            console.log(`丢弃旧结果: seq=${currentSeq}, 已处理=${lastProcessedSequence}`);
+            return;
+        }
+        
+        // 更新已处理序列号
+        lastProcessedSequence = currentSeq;
+        
         if (data.code === 200 && data.data?.result) {
             drawBookList(data.data.result);
             status.innerHTML = `✅共${data.data.result.length}本`;
@@ -37,19 +73,39 @@ export async function fetchData() {
             status.innerHTML = "扫描";
             debug.innerHTML = data.message || "未检测书籍";
         }
+        
     } catch (e) {
         console.error(e);
         debug.innerText = "网络异常";
+        status.innerHTML = "连接失败";
+        drawBookList([]);  // 清空书籍显示
+    } finally {
+        isRequesting = false;
+        
+        // 递归调度下次请求（等待响应完成后再发起）
+        if (pollingTimeout) {
+            pollingTimeout = setTimeout(() => {
+                fetchData();
+            }, API_CONFIG.interval);
+        }
     }
 }
 
 export function startApiPolling() {
-    clearInterval(pollingInterval);
+    stopApiPolling();
+    // 重置序列号
+    requestSequence = 0;
+    lastProcessedSequence = 0;
+    isRequesting = false;
+    // 启动轮询链
     fetchData();
-    pollingInterval = setInterval(fetchData, API_CONFIG.interval);
 }
 
 export function stopApiPolling() {
-    clearInterval(pollingInterval);
+    if (pollingTimeout) {
+        clearTimeout(pollingTimeout);
+        pollingTimeout = null;
+    }
+    isRequesting = false;
     stopArrowAnimation();
 }
