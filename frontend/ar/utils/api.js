@@ -12,13 +12,21 @@ import { getDeviceId, captureImage } from './camera.js'
 import { drawBookList } from './book.js'
 import { stopArrowAnimation } from './arrow.js'
 
-export const API_CONFIG = { url: "http://localhost:8000/api/v1/cv/recognize", interval: 1200 };
+export const API_CONFIG = { url: "/api/v1/cv/recognize", interval: 1200 };
 
 let pollingTimeout = null;
 let isRequesting = false;
+let pollingActive = false;
 let requestSequence = 0;  // 请求序列号
 let lastProcessedSequence = 0;  // 最后处理的序列号
 const deviceId = getDeviceId();
+
+function scheduleNextFetch() {
+    if (!pollingActive) return;
+    pollingTimeout = setTimeout(() => {
+        fetchData();
+    }, API_CONFIG.interval);
+}
 
 export async function fetchData() {
     const status = document.getElementById('status');
@@ -27,6 +35,7 @@ export async function fetchData() {
     
     if (video.readyState < 2) { 
         debug.innerText = "等待摄像头"; 
+        scheduleNextFetch();
         return;
     }
     
@@ -83,11 +92,7 @@ export async function fetchData() {
         isRequesting = false;
         
         // 递归调度下次请求（等待响应完成后再发起）
-        if (pollingTimeout) {
-            pollingTimeout = setTimeout(() => {
-                fetchData();
-            }, API_CONFIG.interval);
-        }
+        scheduleNextFetch();
     }
 }
 
@@ -97,11 +102,13 @@ export function startApiPolling() {
     requestSequence = 0;
     lastProcessedSequence = 0;
     isRequesting = false;
+    pollingActive = true;
     // 启动轮询链
     fetchData();
 }
 
 export function stopApiPolling() {
+    pollingActive = false;
     if (pollingTimeout) {
         clearTimeout(pollingTimeout);
         pollingTimeout = null;
