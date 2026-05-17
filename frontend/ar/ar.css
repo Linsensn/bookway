@@ -1,0 +1,192 @@
+/*
+ * Copyright (C) 2026 书途视界 All Rights Reserved.
+ *
+ * @Project : 书途 (BookWay)
+ * @File    : frontend\ar\ar.css
+ * @Author  : 孔令哲
+ * @Date    : 2026-05-10 15:16:49
+ * @Desc    : 全局所有样式
+ */
+
+* {
+    margin: 0;
+    padding: 0;
+    box-sizing: border-box;
+    user-select: none;
+    -webkit-tap-highlight-color: transparent;
+}
+
+body {
+    width: 100vw;
+    height: 100vh;
+    overflow: hidden;
+    background: #000;
+    font-family: -apple-system, BlinkMacSystemFont, 'Segoe UI', monospace;
+}
+
+#camera-video {
+    position: fixed;
+    top: 0;
+    left: 0;
+    width: 100%;
+    height: 100%;
+    object-fit: cover !important;
+    z-index: 1;
+}
+
+.status-bar {
+    position: fixed;
+    top: 0;
+    left: 0;
+    right: 0;
+    padding-top: env(safe-area-inset-top, 6px);
+    padding-bottom: 6px;
+    padding-left: 4vw;
+    padding-right: 4vw;
+    background: rgba(0, 0, 0, 0.55);
+    backdrop-filter: blur(8px);
+    z-index: 100;
+    display: flex;
+    justify-content: space-between;
+    align-items: center;
+    font-size: clamp(11px, 3vw, 14px);
+    border-bottom: 1px solid rgba(255, 51, 102, 0.3);
+}
+
+.status-text {
+    color: #0f0;
+    font-weight: 500;
+}
+
+.status-badge {
+    background: #ff3366;
+    color: white;
+    padding: 0.6vh 1.8vw;
+    border-radius: 0.8vw;
+    font-size: clamp(9px, 2.5vw, 12px);
+    font-weight: bold;
+}
+
+.control-bar {
+    position: fixed;
+    left: 50%;
+    transform: translateX(-50%);
+    bottom: env(safe-area-inset-bottom, 6px);
+    width: 94vw;
+    background: rgba(0, 0, 0, 0.8);
+    backdrop-filter: blur(12px);
+    padding: 1.8vw 2vw;
+    border-radius: 3vw;
+    z-index: 100;
+    display: flex;
+    gap: 2vw;
+    align-items: center;
+    flex-wrap: wrap;
+    border: 1px solid rgba(255, 51, 102, 0.4);
+}
+
+.debug-text {
+    flex: 1;
+    font-size: clamp(9px, 2.8vw, 12px);
+    color: #ff3366;
+    font-family: monospace;
+    white-space: nowrap;
+    overflow: hidden;
+    text-overflow: ellipsis;
+    min-width: 20vw;
+}
+
+button {
+    padding: 1.8vw 3.2vw;
+    border: none;
+    border-radius: 2vw;
+    font-size: clamp(10px, 3vw, 14px);
+    font-weight: 600;
+    cursor: pointer;
+    transition: all 0.2s ease;
+    background: #ff3366;
+    color: white;
+    white-space: nowrap;
+}
+
+button:active {
+    transform: scale(0.95);
+    opacity: 0.8;
+}
+
+button.secondary {
+    background: #3366ff;
+}
+
+button.clear {
+    background: #666;
+}
+
+.coord-group {
+    display: flex;
+    gap: 1vw;
+    align-items: center;
+    background: rgba(0, 0, 0, 0.5);
+    padding: 1vw 2vw;
+    border-radius: 2vw;
+}
+
+.coord-group input {
+    width: 12vw;
+    padding: 1vw 2vw;
+    background: rgba(0, 0, 0, 0.8);
+    border: 1px solid #ff3366;
+    border-radius: 1.5vw;
+    color: white;
+    font-size: clamp(9px, 2.8vw, 12px);
+    text-align: center;
+}
+
+.coord-group label {
+    color: #ff3366;
+    font-size: clamp(9px, 2.8vw, 12px);
+    font-weight: bold;
+}
+
+.landscape-hint {
+    position: fixed;
+    top: 0;
+    left: 0;
+    width: 100%;
+    height: 100%;
+    background: rgba(0, 0, 0, 0.95);
+    z-index: 10000;
+    display: none;
+    flex-direction: column;
+    align-items: center;
+    justify-content: center;
+    color: white;
+    font-size: clamp(14px, 5vw, 20px);
+    text-align: center;
+    padding: 20px;
+}
+
+@keyframes boxPulse {
+    0% {
+        opacity: 0;
+        transform: scale(0.95);
+    }
+    100% {
+        opacity: 1;
+        transform: scale(1);
+    }
+}
+
+@media (max-width: 374px) and (orientation: portrait) {
+    .control-bar { gap: 1vw; padding: 1.2vw 1.6vw; }
+    button { padding: 1.2vw 2.4vw; }
+}
+
+@media (min-width: 768px) and (max-width: 1023px) and (orientation: portrait) {
+    .control-bar { width: 80vw; border-radius: 2vw; }
+}
+
+@media (min-width: 1024px) {
+    .control-bar { width: 60vw; }
+    .status-bar { padding-left: 2vw; padding-right: 2vw; }
+}
