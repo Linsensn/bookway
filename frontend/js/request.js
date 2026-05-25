@@ -176,7 +176,24 @@ export class Http {
      * @param {string} message - 需要展示给用户的提示文本
      */
     static showToast(message) {
-        alert(message);
+        let toastWrap = document.querySelector(".bw-toast-wrap");
+        if (!toastWrap) {
+            toastWrap = document.createElement("div");
+            toastWrap.className = "bw-toast-wrap";
+            document.body.appendChild(toastWrap);
+        }
+
+        const toast = document.createElement("div");
+        toast.className = "bw-toast bw-toast--danger";
+        toast.textContent = message;
+        toastWrap.appendChild(toast);
+
+        window.setTimeout(() => {
+            toast.remove();
+            if (!toastWrap.children.length) {
+                toastWrap.remove();
+            }
+        }, 3000);
     }
 }
 

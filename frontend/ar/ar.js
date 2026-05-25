@@ -15,16 +15,32 @@ const video = document.getElementById('camera-video');
 const statusDiv = document.getElementById('status');
 const debugDiv = document.getElementById('debug');
 const landscapeHint = document.getElementById('landscapeHint');
+const arErrorModal = document.getElementById('arErrorModal');
+const arErrorTitle = document.getElementById('arErrorTitle');
+const arErrorMessage = document.getElementById('arErrorMessage');
+const arErrorDetail = document.getElementById('arErrorDetail');
 
 let currentStream = null;
 let pollingActive = false;
 let pendingStatusTimer = null;
 
+function hideArError() {
+    arErrorModal?.classList.remove('is-open');
+}
+
+function showArError(title, message, detail) {
+    if (!arErrorModal) return;
+    arErrorTitle.textContent = title;
+    arErrorMessage.textContent = message;
+    arErrorDetail.textContent = detail;
+    arErrorModal.classList.add('is-open');
+}
+
 async function lockPortrait() {
     try {
         if (screen.orientation && screen.orientation.lock) {
-            await screen.orientation.lock("portrait");
-            console.log("竖屏锁定成功");
+            await screen.orientation.lock("landscape");
+            console.log("横屏锁定成功");
         }
     } catch (e) {
         console.log("不支持锁屏，将使用提示模式");
@@ -32,8 +48,8 @@ async function lockPortrait() {
 }
 
 function checkOrientation() {
-    const isLandscape = window.innerWidth > window.innerHeight;
-    landscapeHint.style.display = isLandscape ? "flex" : "none";
+    const isPortrait = window.innerHeight > window.innerWidth;
+    landscapeHint.style.display = isPortrait ? "flex" : "none";
 }
 
 // 恢复真实状态
@@ -65,7 +81,12 @@ async function startCamera() {
         }
 
         const constraints = {
-            video: { facingMode: 'environment', width: 1920, height: 1080 }
+            video: {
+                facingMode: { ideal: 'environment' },
+                width: { ideal: 1920 },
+                height: { ideal: 1080 },
+                aspectRatio: { ideal: 16 / 9 }
+            }
         };
 
         const stream = await navigator.mediaDevices.getUserMedia(constraints);
@@ -86,6 +107,7 @@ async function startCamera() {
         console.error('摄像头启动失败:', error);
         statusDiv.innerHTML = '无权限';
         debugDiv.innerHTML = '请允许摄像头权限';
+        showArError('摄像头启动失败', '无法打开摄像头，请允许浏览器摄像头权限。', error.message || '请检查系统权限或刷新页面后重试。');
         return false;
     }
 }
@@ -129,6 +151,12 @@ async function init() {
     checkOrientation();
     window.addEventListener('resize', checkOrientation);
     window.addEventListener('orientationchange', checkOrientation);
+
+    document.getElementById('arErrorClose')?.addEventListener('click', hideArError);
+    document.getElementById('arErrorConfirm')?.addEventListener('click', hideArError);
+    arErrorModal?.addEventListener('click', (event) => {
+        if (event.target === arErrorModal) hideArError();
+    });
 
     bindTestButtons();
 

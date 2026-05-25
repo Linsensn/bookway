@@ -14,28 +14,39 @@ export function setVideoElement(video) {
     videoElement = video;
 }
 
+export function getVideoDisplayRect() {
+    if (!videoElement || !videoElement.videoWidth) {
+        return { left: 0, top: 0, width: window.innerWidth, height: window.innerHeight };
+    }
+
+    const videoW = videoElement.videoWidth;
+    const videoH = videoElement.videoHeight;
+    const rect = videoElement.getBoundingClientRect();
+    const scale = Math.min(rect.width / videoW, rect.height / videoH);
+    const renderW = videoW * scale;
+    const renderH = videoH * scale;
+
+    return {
+        left: rect.left + (rect.width - renderW) / 2,
+        top: rect.top + (rect.height - renderH) / 2,
+        width: renderW,
+        height: renderH
+    };
+}
+
 export function backendToScreen(normalizedX, normalizedY) {
     if (!videoElement || !videoElement.videoWidth) return { x: 0, y: 0 };
 
     const videoW = videoElement.videoWidth;
     const videoH = videoElement.videoHeight;
-    const rect = videoElement.getBoundingClientRect();
+    const displayRect = getVideoDisplayRect();
 
-    const cropSize = Math.min(videoW, videoH);
-    const cropX = (videoW - cropSize) / 2;
-    const cropY = (videoH - cropSize) / 2;
+    const scale = displayRect.width / videoW;
 
-    const scale = Math.max(rect.width / videoW, rect.height / videoH);
-    const renderW = videoW * scale;
-    const renderH = videoH * scale;
-
-    const offsetX = (rect.width - renderW) / 2;
-    const offsetY = (rect.height - renderH) / 2;
-
-    const vx = cropX + normalizedX * cropSize;
-    const vy = cropY + normalizedY * cropSize;
-    const screenX = rect.left + offsetX + vx * scale;
-    const screenY = rect.top + offsetY + vy * scale;
+    const vx = normalizedX * videoW;
+    const vy = normalizedY * videoH;
+    const screenX = displayRect.left + vx * scale;
+    const screenY = displayRect.top + vy * scale;
 
     return { x: screenX, y: screenY };
 }
