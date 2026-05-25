@@ -2,6 +2,17 @@
     const ADMIN_API_BASE = '/api/v1/admin';
     let categoryCache = [];
 
+    const searchTimeouts = {
+        pending: null,
+        official: null
+    };
+    const lastSearchKeys = {
+        pending: null,
+        official: null
+    };
+    let pendingRequestId = 0;
+    let officialRequestId = 0;
+
     function clearAdminAuth() {
         localStorage.removeItem('token');
         localStorage.removeItem('username');
@@ -67,6 +78,8 @@
             return;
         }
 
+        const currentRequestId = ++pendingRequestId;
+
         try {
             const params = new URLSearchParams({
                 page: '1',
@@ -77,6 +90,9 @@
             if (keyword) params.set('keyword', keyword);
 
             const pageData = await requestAdminApi(`/pending-books?${params.toString()}`);
+
+            if (currentRequestId !== pendingRequestId) return;
+
             const list = pageData.list || [];
             tbody.innerHTML = '';
             document.getElementById('pendingSelectAll').checked = false;
@@ -106,7 +122,9 @@
             tbody.appendChild(tr);
         });
         } catch (error) {
-            tbody.innerHTML = `<tr><td colspan="8" class="text-center text-danger py-4">${error.message || '待审核书库加载失败'}</td></tr>`;
+            if (currentRequestId === pendingRequestId) {
+                tbody.innerHTML = `<tr><td colspan="8" class="text-center text-danger py-4">${error.message || '待审核书库加载失败'}</td></tr>`;
+            }
         }
     }
 
@@ -132,6 +150,8 @@
             return;
         }
 
+        const currentRequestId = ++officialRequestId;
+
         try {
             const params = new URLSearchParams({
                 page: '1',
@@ -140,6 +160,9 @@
             if (keyword) params.set('keyword', keyword);
 
             const pageData = await requestAdminApi(`/books?${params.toString()}`);
+
+            if (currentRequestId !== officialRequestId) return;
+
             const list = pageData.list || [];
             tbody.innerHTML = '';
 
@@ -165,7 +188,9 @@
             tbody.appendChild(tr);
         });
         } catch (error) {
-            tbody.innerHTML = `<tr><td colspan="7" class="text-center text-danger py-4">${error.message || '正式书库加载失败'}</td></tr>`;
+            if (currentRequestId === officialRequestId) {
+                tbody.innerHTML = `<tr><td colspan="7" class="text-center text-danger py-4">${error.message || '正式书库加载失败'}</td></tr>`;
+            }
         }
     }
 
@@ -256,19 +281,42 @@
         }
     }
 
-    // 通用图书搜索函数 
-    function searchBooks(type) {
+    function getBookSearchKey(type) {
         if (type === 'pending') {
             const keyword = document.getElementById('pendingSearch').value.trim();
-            renderPending(keyword);
-            return;
+            const status = document.getElementById('pendingStatusFilter')?.value || '';
+            return `${status}|${keyword}`;
         }
 
         if (type === 'official') {
-            const keyword = document.getElementById('officialSearch').value.trim();
-            renderOfficial(keyword);
+            return document.getElementById('officialSearch').value.trim();
+        }
+
+        return '';
+    }
+
+    function runBookSearch(type) {
+        const searchKey = getBookSearchKey(type);
+        if (lastSearchKeys[type] === searchKey) return;
+        lastSearchKeys[type] = searchKey;
+
+        if (type === 'pending') {
+            renderPending(document.getElementById('pendingSearch').value.trim());
+        } else if (type === 'official') {
+            renderOfficial(document.getElementById('officialSearch').value.trim());
+        }
+    }
+
+    // Debounced book search. Pass immediate=true for select change/blur.
+    function searchBooks(type, immediate = false) {
+        clearTimeout(searchTimeouts[type]);
+
+        if (immediate) {
+            runBookSearch(type);
             return;
         }
+
+        searchTimeouts[type] = setTimeout(() => runBookSearch(type), 400);
     }
 
     // 图书确认入库

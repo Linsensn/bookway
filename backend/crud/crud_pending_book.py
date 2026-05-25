@@ -53,10 +53,18 @@ def get_pending_books(db: Session, page: int, page_size: int, status: Optional[s
     if status:
         query = query.filter(PendingBook.status == PendingBookStatus(status))
     if keyword:
-        query = query.filter(
-            (PendingBook.title.contains(keyword)) |
-            (PendingBook.search_keyword.contains(keyword))
-        )
+        keyword = keyword.strip()
+    if keyword:
+        if keyword.isdigit():
+            query = query.filter(PendingBook.id == int(keyword))
+        else:
+            query = query.filter(
+                (PendingBook.title.contains(keyword)) |
+                (PendingBook.author.contains(keyword)) |
+                (PendingBook.publisher.contains(keyword)) |
+                (PendingBook.isbn.contains(keyword)) |
+                (PendingBook.search_keyword.contains(keyword))
+            )
     
     total = query.count()
     pending_books = query.order_by(PendingBook.created_at.desc()).offset((page - 1) * page_size).limit(page_size).all()

@@ -281,8 +281,8 @@ Copyright (C) 2026 书途视界 All Rights Reserved.
         <div class="content-card">
             <div class="card-title">待确认书库</div>
             <div class="search-bar">
-                <input type="text" class="search-input" id="pendingSearch" placeholder="搜索图书ID/名称/作者/出版社..." oninput="searchBooks('pending')">
-                <select class="form-control" id="pendingStatusFilter" onchange="searchBooks('pending')" style="max-width: 160px;">
+                <input type="text" class="search-input" id="pendingSearch" placeholder="搜索图书ID/名称/作者/出版社..." oninput="searchBooks('pending')" onchange="searchBooks('pending', true)" onblur="searchBooks('pending', true)">
+                <select class="form-control" id="pendingStatusFilter" onchange="searchBooks('pending', true)" style="max-width: 160px;">
                     <option value="pending">待审核</option>
                     <option value="approved">已通过</option>
                     <option value="rejected">已驳回</option>
@@ -316,7 +316,7 @@ Copyright (C) 2026 书途视界 All Rights Reserved.
         <div class="content-card">
             <div class="card-title">正式书库</div>
             <div class="search-bar">
-                <input type="text" class="search-input" id="officialSearch" placeholder="搜索图书ID/名称/作者/出版社..." oninput="searchBooks('official')">
+                <input type="text" class="search-input" id="officialSearch" placeholder="搜索图书ID/名称/作者/出版社..." oninput="searchBooks('official')" onchange="searchBooks('official', true)" onblur="searchBooks('official', true)">
                 <button class="btn btn-primary" type="button" onclick="openCreateBookModal()">新增图书</button>
             </div>
             <div class="table-responsive">

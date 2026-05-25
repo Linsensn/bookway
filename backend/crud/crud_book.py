@@ -75,11 +75,17 @@ def get_books(db: Session, page: int, page_size: int, keyword: Optional[str] = N
     query = db.query(Book)
     
     if keyword:
-        query = query.filter(
-            (Book.title.contains(keyword)) | 
-            (Book.author.contains(keyword)) |
-            (Book.isbn.contains(keyword))
-        )
+        keyword = keyword.strip()
+    if keyword:
+        if keyword.isdigit():
+            query = query.filter(Book.id == int(keyword))
+        else:
+            query = query.filter(
+                (Book.title.contains(keyword)) |
+                (Book.author.contains(keyword)) |
+                (Book.publisher.contains(keyword)) |
+                (Book.isbn.contains(keyword))
+            )
     # 连表过滤 category
     if category:
         query = query.join(Book.category).filter(Category.name == category)
