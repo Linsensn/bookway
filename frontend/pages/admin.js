@@ -72,8 +72,8 @@
                 page: '1',
                 page_size: '20'
             });
-            const status = document.getElementById('pendingStatusFilter')?.value || 'pending';
-            if (status) params.set('status', status);
+            const status = document.getElementById('pendingStatusFilter')?.value;
+            if (status !== undefined && status !== '') params.set('status', status);
             if (keyword) params.set('keyword', keyword);
 
             const pageData = await requestAdminApi(`/pending-books?${params.toString()}`);
