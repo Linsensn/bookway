@@ -108,32 +108,43 @@ async def recognize_book(
     if not spine_tensors:
         raise CustomAPIException(code=ErrorCode.YOLO_CONF_TOO_LOW)
 
-    # TODO: 后续在这里集成 PaddleOCR 与三级检索逻辑
-    # ocr_text = ocr_engine.extract(spine_tensor)
-    # book_entity = triple_stage_search(ocr_text, db)
-    # if not book_entity:
-    #     raise CustomAPIException(code=ErrorCode.TRIPLE_SEARCH_MISS)
+    # 从 FastAPI 的全局状态中获取预热好的 OCR 引擎
+    ocr_engine = request.app.state.ocr_engine
+    
+    result_list = []
+    
+    # 将 YOLO 给出的坐标框和裁切好的书脊图一一对应遍历
+    for idx, (ar_coord, spine_img) in enumerate(zip(ar_raw_list, spine_tensors)):
+        
+        # 核心：调用 ocr 引擎。det=False 告诉引擎直接识别整张图上的文字
+        # ocr_res 的结构通常为: [[[('书名文本', 置信度)]]]
+        ocr_res = ocr_engine.ocr(spine_img, det=False, cls=False)
+        
+        # 解析识别结果
+        title_text = "未知书名"
+        ocr_conf = 0.0
+        
+        if ocr_res and ocr_res[0]:
+            title_text = ocr_res[0][0][0]  # 提取字符串
+            ocr_conf = float(ocr_res[0][0][1]) # 提取置信度
+            
+        # TODO: 三级检索逻辑 (你可以在这里拿 title_text 去数据库模糊匹配)
+        # book_entity = triple_stage_search(title_text, db)
+
+        # 组装返回给前端的数据结构
+        result_list.append(
+            BookInfo(
+                title=title_text, # 填入真实识别出的书脊文字
+                author="待检索",
+                cover_url="", 
+                recommendation=f"OCR 原始置信度: {ocr_conf:.2f}",
+                ar_render_coord=ar_coord,
+                search_level=SearchLevelEnum.PRIMARY
+            )
+        )
 
     # 组装最终结果数据并响应前端
     process_time_ms = int((time.time() - start_time) * 1000)
-    
-    result_list = []
-    # 遍历所有识别出来的坐标框，为每一个框生成一份数据
-    for idx, ar in enumerate(ar_raw_list):
-        result_list.append(
-            BookInfo(
-                title=f"测试图书 {idx + 1}", # 暂时用序号区分不同的书
-                author="佚名",
-                cover_url="https://img1.doubanio.com/view/subject/l/public/s33984888.jpg",
-                recommendation="此为多目标识别占位数据",
-                normalized_x=ar["normalized_x"],
-                normalized_y=ar["normalized_y"],
-                normalized_w=ar["normalized_w"],
-                normalized_h=ar["normalized_h"],
-                confidence=ar["confidence"],
-                search_level=SearchLevelEnum.Levenshtein
-            )
-        )
 
     data = RecognizeResponseData(
         result=result_list, 

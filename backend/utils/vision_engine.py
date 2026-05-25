@@ -34,12 +34,12 @@ class VisionEngine:
         self.input_name = self.session.get_inputs()[0].name
         self.output_name = self.session.get_outputs()[0].name
 
-    def run(self, img_1280: np.ndarray, conf_threshold: float = 0.25):
+    def run(self, img_source: np.ndarray, conf_threshold: float = 0.25):
         """
         执行多尺度视觉计算：降采样全景定位 -> 原分辨率坐标逆推 -> OpenCV 透视截取
         
         Args:
-            img_1280 (np.ndarray): 输入的原始超清图像，要求尺寸为 1280x1280，BGR 格式。
+            img_source (np.ndarray): 前端传入的等比例缩放超清图像（长边最大为 1280px，不做强制裁剪），BGR格式。
             conf_threshold (float): 置信度阈值，默认为 0.25。低于该阈值的检测结果将被过滤掉。
         
         Returns:
@@ -56,11 +56,11 @@ class VisionEngine:
         start_time = time.time()
         
         # 等比例缩放与 Letterbox 填充
-        h, w = img_1280.shape[:2]
+        h, w = img_source.shape[:2]
         ratio = 640.0 / max(h, w)
         new_w, new_h = int(w * ratio), int(h * ratio)
         
-        resized_img = cv2.resize(img_1280, (new_w, new_h), interpolation=cv2.INTER_LINEAR)
+        resized_img = cv2.resize(img_source, (new_w, new_h), interpolation=cv2.INTER_LINEAR)
         
         pad_w = (640 - new_w) / 2.0
         pad_h = (640 - new_h) / 2.0
@@ -137,7 +137,7 @@ class VisionEngine:
                 pts_dst = np.float32([[0, 0], [dst_w, 0], [0, dst_h], [dst_w, dst_h]])
                 
                 matrix = cv2.getPerspectiveTransform(pts_source, pts_dst)
-                spine_tensor = cv2.warpPerspective(img_1280, matrix, (dst_w, dst_h))
+                spine_tensor = cv2.warpPerspective(img_source, matrix, (dst_w, dst_h))
                 
                 spine_tensors.append(spine_tensor)
 
