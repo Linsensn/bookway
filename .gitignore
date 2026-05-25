@@ -4,8 +4,8 @@
 *.onnx
 *.pt
 *.bin
-algorithm/weights/*
-!algorithm/weights/.gitkeep
+backend/algorithm/weights/*
+!backend/algorithm/weights/.gitkeep
 
 # Environment & IDE
 .env
@@ -19,7 +19,3 @@ venv/
 *.log
 logs/
 booktest/
-
-# 忽略 AI 模型权重文件
-*.pt
-*.onnx
