@@ -352,11 +352,7 @@ localStorage.getItem("token")
 localStorage.removeItem("token")
 ```
 
-随后跳转到：
-
-```text
-/login.html
-```
+随后打开登录弹窗，提示用户重新登录。
 
 ## 4. 总结
 
