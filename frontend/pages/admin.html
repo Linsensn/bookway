@@ -19,234 +19,14 @@ Copyright (C) 2026 书途视界 All Rights Reserved.
     <meta name="viewport" content="width=device-width, initial-scale=1.0">
     <title>图书管理系统</title>
     <link href="https://cdn.jsdelivr.net/npm/bootstrap@5.3.0/dist/css/bootstrap.min.css" rel="stylesheet">
+    <link rel="stylesheet" href="../css/common.css">
 
     <!--
     @Section : 全局样式定义
     @Usage   : 定义侧边栏、主内容区、弹窗、按钮等所有UI元素的样式
     @Notes   : 统一系统视觉风格，实现动画效果与交互反馈
     -->
-    <style>
-        /* 全局基础样式重置 */
-        body {
-            margin: 0;
-            padding: 0;
-            font-family: "Microsoft YaHei", sans-serif;
-            display: flex;
-            height: 100vh;
-            overflow: hidden;
-            background-color: #f8f9fa;
-        }
-
-        /* 侧边栏容器样式 */
-        .sidebar {
-            width: 220px;
-            background-color: #212529;
-            color: #fff;
-            height: 100%;
-            display: flex;
-            flex-direction: column;
-            justify-content: space-between;
-            flex-shrink: 0;
-            transition: all 0.3s ease;
-        }
-
-        /* 侧边栏Logo样式 */
-        .sidebar .logo {
-            text-align: center;
-            padding: 20px;
-            border-bottom: 1px solid #444;
-            font-size: 24px;
-            font-weight: bold;
-        }
-
-        /* 侧边栏导航列表样式 */
-        .sidebar .nav-list {
-            list-style: none;
-            padding: 0;
-            margin: 0;
-            flex: 1;
-        }
-
-        /* 侧边栏导航项样式 */
-        .sidebar .nav-item {
-            padding: 12px 20px;
-            cursor: pointer;
-            transition: background-color 0.3s, padding-left 0.3s;
-            position: relative;
-            font-size: 16px;
-        }
-
-        /* 导航项hover交互样式 */
-        .sidebar .nav-item:hover {
-            background-color: #343a40;
-            padding-left: 25px;
-        }
-
-        /* 导航项激活状态样式（当前选中页） */
-        .sidebar .nav-item.active {
-            background-color: #0d6efd;
-            padding-left: 25px;
-        }
-
-        /* 激活项左侧高亮条样式 */
-        .sidebar .nav-item.active::before {
-            content: '';
-            position: absolute;
-            left: 0;
-            top: 0;
-            height: 100%;
-            width: 4px;
-            background-color: #fff;
-        }
-
-        /* 侧边栏用户信息区样式 */
-        .sidebar .user-info {
-            padding: 15px 20px;
-            border-top: 1px solid #444;
-            text-align: center;
-        }
-
-        /* 用户信息区用户名显示样式 */
-        .sidebar .user-info .username {
-            display: block;
-            margin-bottom: 10px;
-            font-size: 14px;
-        }
-
-        /* 主内容区容器样式 */
-        .main-content {
-            flex: 1;
-            padding: 20px;
-            overflow-y: auto;
-        }
-
-        /* 内容卡片样式（各功能模块容器） */
-        .content-card {
-            background-color: #fff;
-            border-radius: 8px;
-            box-shadow: 0 0 10px rgba(0,0,0,0.1);
-            padding: 20px;
-            margin-bottom: 20px;
-            transition: all 0.3s ease;
-        }
-
-        /* 卡片标题样式 */
-        .card-title {
-            border-bottom: 1px solid #eee;
-            padding-bottom: 10px;
-            margin-bottom: 15px;
-            font-size: 18px;
-            font-weight: 600;
-        }
-
-        /* 搜索栏容器样式 */
-        .search-bar {
-            display: flex;
-            gap: 10px;
-            margin-bottom: 15px;
-            align-items: center;
-        }
-
-        /* 搜索输入框样式 */
-        .search-input {
-            flex: 1;
-            padding: 8px 12px;
-            border: 1px solid #ced4da;
-            border-radius: 4px;
-            font-size: 14px;
-        }
-
-        /* 内容模块基础样式（默认隐藏） */
-        .content-module {
-            display: none;
-        }
-
-        /* 内容模块激活样式（当前显示页） */
-        .content-module.active {
-            display: block;
-            animation: fadeIn 0.5s ease;
-        }
-
-        /* 模块淡入动画定义 */
-        @keyframes fadeIn {
-            from { opacity: 0; transform: translateY(10px); }
-            to { opacity: 1; transform: translateY(0); }
-        }
-
-        /* 空数据提示样式 */
-        .empty-tip {
-            color: #6c757d;
-        }
-
-        /* 弹窗遮罩层样式 */
-        .modal-overlay {
-            position: fixed;
-            top: 0;
-            left: 0;
-            width: 100vw;
-            height: 100vh;
-            background: rgba(0,0,0,0.5);
-            display: flex;
-            align-items: center;
-            justify-content: center;
-            z-index: 9999;
-            display: none;
-        }
-
-        /* 弹窗内容容器样式 */
-        .modal-box {
-            width: 420px;
-            background: #fff;
-            border-radius: 10px;
-            box-shadow: 0 0 20px rgba(0,0,0,0.2);
-            padding: 30px;
-        }
-
-        /* 弹窗标题样式 */
-        .modal-title {
-            text-align: center;
-            margin-bottom: 25px;
-            font-size: 22px;
-            font-weight: bold;
-            color: #333;
-        }
-
-        /* 表单控件样式 */
-        .form-control {
-            margin-bottom: 15px;
-            height: 45px;
-        }
-
-        /* 弹窗按钮样式 */
-        .modal-btn {
-            width: 100%;
-            height: 45px;
-            font-size: 16px;
-            margin-top: 10px;
-        }
-
-        /* 弹窗切换链接样式 */
-        .modal-switch {
-            text-align: center;
-            margin-top: 15px;
-            font-size: 14px;
-            color: #6c757d;
-        }
-
-        /* 自定义黄色警告按钮样式（编辑按钮专用） */
-        .btn-warning-custom {
-            background-color: #ffc107;
-            border-color: #ffc107;
-            color: #000;
-        }
-
-        /* 编辑按钮hover样式 */
-        .btn-warning-custom:hover {
-            background-color: #e0a800;
-            border-color: #d39e00;
-            color: #000;
-        }
-    </style>
+    <link rel="stylesheet" href="./admin.css">
 </head>
 <body>
 
@@ -293,6 +73,59 @@ Copyright (C) 2026 书途视界 All Rights Reserved.
 </div>
 
 <!--
+@Section : 新增/编辑待审核图书弹窗
+@Usage   : 提供待审核书籍新增与编辑功能
+@Notes   : 对接 /api/v1/admin/pending-books 相关接口
+-->
+<div class="modal-overlay" id="pendingBookModal">
+    <div class="modal-box">
+        <div class="modal-title" id="pendingBookModalTitle">待审核图书</div>
+        <input type="hidden" id="pendingBookId">
+        <div class="mb-3">
+            <label>图书名称</label>
+            <input type="text" class="form-control" id="pendingBookTitle">
+        </div>
+        <div class="mb-3">
+            <label>作者</label>
+            <input type="text" class="form-control" id="pendingBookAuthor">
+        </div>
+        <div class="mb-3">
+            <label>ISBN</label>
+            <input type="text" class="form-control" id="pendingBookIsbn">
+        </div>
+        <div class="mb-3">
+            <label>出版社</label>
+            <input type="text" class="form-control" id="pendingBookPublisher">
+        </div>
+        <div class="mb-3">
+            <label>出版日期</label>
+            <input type="date" class="form-control" id="pendingBookPublishDate">
+        </div>
+        <div class="mb-3">
+            <label>封面地址</label>
+            <input type="url" class="form-control" id="pendingBookCoverUrl">
+        </div>
+        <div class="mb-3">
+            <label>分类ID</label>
+            <input type="text" class="form-control" id="pendingBookCategoryId" inputmode="numeric">
+        </div>
+        <div class="mb-3">
+            <label>搜索关键词</label>
+            <input type="text" class="form-control" id="pendingBookSearchKeyword">
+        </div>
+        <div class="mb-3">
+            <label>设备 ID</label>
+            <input type="text" class="form-control" id="pendingBookDeviceId">
+        </div>
+        <div class="mb-3">
+            <label>简介</label>
+            <textarea class="form-control" id="pendingBookSummary" rows="3"></textarea>
+        </div>
+        <button class="btn btn-primary modal-btn" onclick="savePendingBook()">保存</button>
+    </div>
+</div>
+
+<!--
 @Section : 编辑图书弹窗
 @Usage   : 提供正式书库图书信息修改功能
 @Notes   : 支持修改图书名称、作者、出版社、库存，修改后实时更新
@@ -315,30 +148,66 @@ Copyright (C) 2026 书途视界 All Rights Reserved.
         </div>
         <div class="mb-3">
             <label>库存数量</label>
-            <input type="number" class="form-control" id="editBookStock">
+            <input type="number" class="form-control" id="editBookStock" placeholder="当前书籍接口暂无库存字段" disabled>
         </div>
         <button class="btn btn-primary modal-btn" onclick="saveEditBook()">保存修改</button>
     </div>
 </div>
 
 <!--
-@Section : 编辑分类弹窗
-@Usage   : 提供图书分类信息修改功能
-@Notes   : 支持修改分类名称、图书数量，用于图书分类管理
+@Section : 新增图书弹窗
+@Usage   : 提供正式书库新增图书功能
+@Notes   : 对接 POST /api/v1/admin/books 接口
 -->
-<div class="modal-overlay" id="editCategoryModal">
+<div class="modal-overlay" id="createBookModal">
     <div class="modal-box">
-        <div class="modal-title">编辑分类信息</div>
-        <input type="hidden" id="editCategoryId">
+        <div class="modal-title">新增图书</div>
+        <div class="mb-3">
+            <label>图书名称</label>
+            <input type="text" class="form-control" id="createBookTitle">
+        </div>
+        <div class="mb-3">
+            <label>作者</label>
+            <input type="text" class="form-control" id="createBookAuthor">
+        </div>
+        <div class="mb-3">
+            <label>ISBN</label>
+            <input type="text" class="form-control" id="createBookIsbn">
+        </div>
+        <div class="mb-3">
+            <label>出版社</label>
+            <input type="text" class="form-control" id="createBookPublisher">
+        </div>
+        <div class="mb-3">
+            <label>出版日期</label>
+            <input type="date" class="form-control" id="createBookPublishDate">
+        </div>
+        <div class="mb-3">
+            <label>封面地址</label>
+            <input type="url" class="form-control" id="createBookCoverUrl">
+        </div>
+        <div class="mb-3">
+            <label>简介</label>
+            <textarea class="form-control" id="createBookSummary" rows="3"></textarea>
+        </div>
+        <button class="btn btn-primary modal-btn" onclick="saveCreateBook()">保存图书</button>
+    </div>
+</div>
+
+<!--
+@Section : 新增/编辑分类弹窗
+@Usage   : 提供图书分类新增和修改功能
+@Notes   : 对接 /api/v1/admin/categories 相关接口
+-->
+<div class="modal-overlay" id="categoryModal">
+    <div class="modal-box">
+        <div class="modal-title" id="categoryModalTitle">分类信息</div>
+        <input type="hidden" id="categoryId">
         <div class="mb-3">
             <label>分类名称</label>
-            <input type="text" class="form-control" id="editCategoryName">
+            <input type="text" class="form-control" id="categoryName">
         </div>
-        <div class="mb-3">
-            <label>图书数量</label>
-            <input type="number" class="form-control" id="editCategoryCount">
-        </div>
-        <button class="btn btn-primary modal-btn" onclick="saveEditCategory()">保存修改</button>
+        <button class="btn btn-primary modal-btn" onclick="saveCategory()">保存</button>
     </div>
 </div>
 
@@ -358,9 +227,9 @@ Copyright (C) 2026 书途视界 All Rights Reserved.
         <div class="mb-3">
             <label>角色</label>
             <select class="form-control" id="editUserRole">
-                <option value="超级管理员">超级管理员</option>
-                <option value="普通管理员">普通管理员</option>
-                <option value="只读管理员">只读管理员</option>
+                <option value="admin">超级管理员</option>
+                <option value="manager">管理员</option>
+                <option value="qc">质控人员</option>
             </select>
         </div>
         <button class="btn btn-primary modal-btn" onclick="saveEditUser()">保存修改</button>
@@ -413,12 +282,23 @@ Copyright (C) 2026 书途视界 All Rights Reserved.
             <div class="card-title">待确认书库</div>
             <div class="search-bar">
                 <input type="text" class="search-input" id="pendingSearch" placeholder="搜索图书ID/名称/作者/出版社..." oninput="searchBooks('pending')">
+                <select class="form-control" id="pendingStatusFilter" onchange="searchBooks('pending')" style="max-width: 160px;">
+                    <option value="pending">待审核</option>
+                    <option value="approved">已通过</option>
+                    <option value="rejected">已驳回</option>
+                    <option value="">全部</option>
+                </select>
+                <button class="btn btn-primary" type="button" onclick="openPendingBookModal()">新增待审核</button>
+                <button class="btn btn-success" type="button" onclick="batchReviewPending('approve')">批量通过</button>
+                <button class="btn btn-warning-custom" type="button" onclick="batchReviewPending('reject')">批量驳回</button>
+                <button class="btn btn-danger" type="button" onclick="batchDeletePending()">批量删除</button>
             </div>
+            <div class="empty-tip mb-3" id="pendingStatsBox">待审核：- / 已通过：- / 已驳回：- / 总计：-</div>
             <div class="table-responsive">
                 <table class="table table-hover table-bordered" id="pendingTable">
                     <thead class="table-light">
                         <tr>
-                            <th>图书ID</th><th>图书名称</th><th>作者</th><th>出版社</th><th>提交时间</th><th>操作</th>
+                            <th><input type="checkbox" id="pendingSelectAll" onchange="togglePendingSelectAll(this.checked)"></th><th>图书ID</th><th>图书名称</th><th>作者</th><th>出版社</th><th>状态</th><th>提交时间</th><th>操作</th>
                         </tr>
                     </thead>
                     <tbody id="pendingTbody"></tbody>
@@ -437,6 +317,7 @@ Copyright (C) 2026 书途视界 All Rights Reserved.
             <div class="card-title">正式书库</div>
             <div class="search-bar">
                 <input type="text" class="search-input" id="officialSearch" placeholder="搜索图书ID/名称/作者/出版社..." oninput="searchBooks('official')">
+                <button class="btn btn-primary" type="button" onclick="openCreateBookModal()">新增图书</button>
             </div>
             <div class="table-responsive">
                 <table class="table table-hover table-bordered" id="officialTable">
@@ -459,10 +340,22 @@ Copyright (C) 2026 书途视界 All Rights Reserved.
     <div class="content-module" id="category-manage">
         <div class="content-card">
             <div class="card-title">图书分类管理</div>
+            <div class="search-bar">
+                <button class="btn btn-primary" type="button" onclick="openCategoryModal()">新增分类</button>
+                <button class="btn btn-success" type="button" onclick="batchCreateCategories()">批量新增</button>
+                <button class="btn btn-danger" type="button" onclick="batchDeleteCategories()">批量删除</button>
+            </div>
             <div class="table-responsive">
                 <table class="table table-hover table-bordered" id="categoryTable">
                     <thead class="table-light">
-                        <tr><th>分类ID</th><th>分类名称</th><th>图书数量</th><th>创建时间</th><th>操作</th></tr>
+                        <tr>
+                            <th><input type="checkbox" id="categorySelectAll" onchange="toggleCategorySelectAll(this.checked)"></th>
+                            <th>分类ID</th>
+                            <th>分类名称</th>
+                            <th>创建时间</th>
+                            <th>更新时间</th>
+                            <th>操作</th>
+                        </tr>
                     </thead>
                     <tbody id="categoryTbody"></tbody>
                 </table>
@@ -526,411 +419,6 @@ Copyright (C) 2026 书途视界 All Rights Reserved.
 @Usage   : 实现所有功能的业务逻辑，包括数据初始化、渲染、交互
 @Notes   : 数据存储于localStorage，纯前端实现，无需后端
 -->
-<script>
-    // 初始化系统基础数据
-    function initData() {
-        if (!localStorage.getItem('pendingBooks')) {
-            localStorage.setItem('pendingBooks', JSON.stringify([
-                { id: 1001, name: 'JavaScript高级程序设计', author: '马特·弗里斯比', publisher: '人民邮电出版社', time: '2024-01-10' },
-                { id: 1002, name: 'HTML5权威指南', author: '美兰', publisher: '清华大学出版社', time: '2024-01-12' }
-            ]));
-        }
-        if (!localStorage.getItem('officialBooks')) {
-            localStorage.setItem('officialBooks', JSON.stringify([
-                { id: 2001, name: 'Python编程：从入门到实践', author: '埃里克·马瑟斯', publisher: '人民邮电出版社', time: '2024-01-01', stock: 50 },
-                { id: 2002, name: 'Java核心技术', author: '凯·S·霍斯特曼', publisher: '机械工业出版社', time: '2024-01-05', stock: 30 }
-            ]));
-        }
-        if (!localStorage.getItem('categories')) {
-            localStorage.setItem('categories', JSON.stringify([
-                { id: 3001, name: '计算机编程', count: 120, time: '2024-01-01' }
-            ]));
-        }
-        if (!localStorage.getItem('adminUsers')) {
-            localStorage.setItem('adminUsers', JSON.stringify([
-                { id: 4001, username: 'admin', password: '123456', role: '超级管理员', time: '2024-01-01' }
-            ]));
-        }
-    }
-
-    // 渲染待确认书库
-    function renderPending() {
-        const list = JSON.parse(localStorage.getItem('pendingBooks') || '[]');
-        const tbody = document.getElementById('pendingTbody');
-        tbody.innerHTML = '';
-        if (list.length === 0) {
-            tbody.innerHTML = '<tr><td colspan="6" class="text-center text-muted py-4">暂无待确认图书</td></tr>';
-            return;
-        }
-        list.forEach(book => {
-            const tr = document.createElement('tr');
-            tr.innerHTML = `
-                <td>${book.id}</td>
-                <td>${book.name}</td>
-                <td>${book.author}</td>
-                <td>${book.publisher}</td>
-                <td>${book.time}</td>
-                <td><button class="btn btn-sm btn-primary" onclick="confirmToOfficial(${book.id})">确认入库</button></td>
-            `;
-            tbody.appendChild(tr);
-        });
-    }
-
-    // 渲染正式书库
-    function renderOfficial() {
-        const list = JSON.parse(localStorage.getItem('officialBooks') || '[]');
-        const tbody = document.getElementById('officialTbody');
-        tbody.innerHTML = '';
-        list.forEach(book => {
-            const tr = document.createElement('tr');
-            tr.innerHTML = `
-                <td>${book.id}</td>
-                <td>${book.name}</td>
-                <td>${book.author}</td>
-                <td>${book.publisher}</td>
-                <td>${book.time}</td>
-                <td>${book.stock}</td>
-                <td>
-                    <button class="btn btn-sm btn-warning-custom me-1" onclick="openEditBook(${book.id})">编辑</button>
-                    <button class="btn btn-sm btn-danger" onclick="deleteBook(${book.id})">删除</button>
-                </td>
-            `;
-            tbody.appendChild(tr);
-        });
-    }
-
-    // 渲染图书分类管理
-    function renderCategory() {
-        const list = JSON.parse(localStorage.getItem('categories') || '[]');
-        const tbody = document.getElementById('categoryTbody');
-        tbody.innerHTML = '';
-        list.forEach(cat => {
-            const tr = document.createElement('tr');
-            tr.innerHTML = `
-                <td>${cat.id}</td>
-                <td>${cat.name}</td>
-                <td>${cat.count}</td>
-                <td>${cat.time}</td>
-                <td><button class="btn btn-sm btn-warning-custom" onclick="openEditCategory(${cat.id})">编辑</button></td>
-            `;
-            tbody.appendChild(tr);
-        });
-    }
-
-    // 渲染用户权限管理
-    function renderUser() {
-        const list = JSON.parse(localStorage.getItem('adminUsers') || '[]');
-        const tbody = document.getElementById('userTbody');
-        tbody.innerHTML = '';
-        list.forEach(user => {
-            const tr = document.createElement('tr');
-            tr.innerHTML = `
-                <td>${user.id}</td>
-                <td>${user.username}</td>
-                <td>${user.role}</td>
-                <td>${user.time}</td>
-                <td><button class="btn btn-sm btn-warning-custom" onclick="openEditUser(${user.id})">编辑权限</button></td>
-            `;
-            tbody.appendChild(tr);
-        });
-    }
-
-    // 通用图书搜索函数 
-    function searchBooks(type) {
-        // 1. 根据类型获取数据源、搜索框、表格容器
-        const config = {
-            pending: { storage: 'pendingBooks', input: 'pendingSearch', tbody: 'pendingTbody', cols: 6 },
-            official: { storage: 'officialBooks', input: 'officialSearch', tbody: 'officialTbody', cols: 7 }
-        };
-        const { storage, input, tbody, cols } = config[type];
-        const keyword = document.getElementById(input).value.toLowerCase().trim();
-        const list = JSON.parse(localStorage.getItem(storage) || '[]');
-        const tableBody = document.getElementById(tbody);
-        tableBody.innerHTML = '';
-
-        // 2. 过滤数据
-        const filtered = list.filter(book => 
-            book.id.toString().includes(keyword) ||
-            book.name.toLowerCase().includes(keyword) ||
-            book.author.toLowerCase().includes(keyword) ||
-            book.publisher.toLowerCase().includes(keyword)
-        );
-
-        // 3. 无结果提示
-        if (filtered.length === 0) {
-            tableBody.innerHTML = `<tr><td colspan="${cols}" class="text-center text-muted py-4">未找到匹配的图书</td></tr>`;
-            return;
-        }
-
-        // 4. 渲染结果
-        filtered.forEach(book => {
-            const tr = document.createElement('tr');
-            if (type === 'pending') {
-                tr.innerHTML = `
-                    <td>${book.id}</td><td>${book.name}</td><td>${book.author}</td><td>${book.publisher}</td><td>${book.time}</td>
-                    <td><button class="btn btn-sm btn-primary" onclick="confirmToOfficial(${book.id})">确认入库</button></td>
-                `;
-            } else {
-                tr.innerHTML = `
-                    <td>${book.id}</td><td>${book.name}</td><td>${book.author}</td><td>${book.publisher}</td><td>${book.time}</td><td>${book.stock}</td>
-                    <td>
-                        <button class="btn btn-sm btn-warning-custom me-1" onclick="openEditBook(${book.id})">编辑</button>
-                        <button class="btn btn-sm btn-danger" onclick="deleteBook(${book.id})">删除</button>
-                    </td>
-                `;
-            }
-            tableBody.appendChild(tr);
-        });
-    }
-
-    // 图书确认入库
-    function confirmToOfficial(id) {
-        let pending = JSON.parse(localStorage.getItem('pendingBooks'));
-        const idx = pending.findIndex(b => b.id === id);
-        if (idx === -1) return;
-        const book = pending[idx];
-        pending.splice(idx, 1);
-        localStorage.setItem('pendingBooks', JSON.stringify(pending));
-
-        let official = JSON.parse(localStorage.getItem('officialBooks'));
-        const maxId = official.length > 0 ? Math.max(...official.map(b => b.id)) : 2000;
-        official.push({
-            id: maxId + 1,
-            name: book.name,
-            author: book.author,
-            publisher: book.publisher,
-            time: new Date().toISOString().split('T')[0],
-            stock: 10
-        });
-        localStorage.setItem('officialBooks', JSON.stringify(official));
-
-        renderPending();
-        renderOfficial();
-        alert(`《${book.name}》已成功入库正式书库`);
-    }
-
-    // 打开编辑图书弹窗
-    function openEditBook(id) {
-        const list = JSON.parse(localStorage.getItem('officialBooks'));
-        const book = list.find(b => b.id === id);
-        if (!book) return;
-        document.getElementById('editBookId').value = book.id;
-        document.getElementById('editBookName').value = book.name;
-        document.getElementById('editBookAuthor').value = book.author;
-        document.getElementById('editBookPublisher').value = book.publisher;
-        document.getElementById('editBookStock').value = book.stock;
-        document.getElementById('editBookModal').style.display = 'flex';
-    }
-
-    // 保存编辑图书
-    function saveEditBook() {
-        const id = Number(document.getElementById('editBookId').value);
-        const name = document.getElementById('editBookName').value.trim();
-        const author = document.getElementById('editBookAuthor').value.trim();
-        const publisher = document.getElementById('editBookPublisher').value.trim();
-        const stock = Number(document.getElementById('editBookStock').value);
-
-        if (!name || !author || !publisher || stock < 0) {
-            alert('请填写完整有效的信息！');
-            return;
-        }
-
-        let list = JSON.parse(localStorage.getItem('officialBooks'));
-        const idx = list.findIndex(b => b.id === id);
-        list[idx] = { ...list[idx], name, author, publisher, stock };
-        localStorage.setItem('officialBooks', JSON.stringify(list));
-
-        document.getElementById('editBookModal').style.display = 'none';
-        renderOfficial();
-        alert('图书信息修改成功！');
-    }
-
-    // 删除图书
-    function deleteBook(id) {
-        const list = JSON.parse(localStorage.getItem('officialBooks'));
-        const book = list.find(b => b.id === id);
-        if (!confirm(`确定要删除《${book.name}》吗？此操作不可恢复！`)) return;
-        
-        let newList = list.filter(b => b.id !== id);
-        localStorage.setItem('officialBooks', JSON.stringify(newList));
-        renderOfficial();
-        alert('图书删除成功！');
-    }
-
-    // 打开编辑分类弹窗
-    function openEditCategory(id) {
-        const list = JSON.parse(localStorage.getItem('categories'));
-        const cat = list.find(c => c.id === id);
-        if (!cat) return;
-        document.getElementById('editCategoryId').value = cat.id;
-        document.getElementById('editCategoryName').value = cat.name;
-        document.getElementById('editCategoryCount').value = cat.count;
-        document.getElementById('editCategoryModal').style.display = 'flex';
-    }
-
-    // 保存编辑分类
-    function saveEditCategory() {
-        const id = Number(document.getElementById('editCategoryId').value);
-        const name = document.getElementById('editCategoryName').value.trim();
-        const count = Number(document.getElementById('editCategoryCount').value);
-
-        if (!name || count < 0) {
-            alert('请填写完整有效的信息！');
-            return;
-        }
-
-        let list = JSON.parse(localStorage.getItem('categories'));
-        const idx = list.findIndex(c => c.id === id);
-        list[idx] = { ...list[idx], name, count };
-        localStorage.setItem('categories', JSON.stringify(list));
-
-        document.getElementById('editCategoryModal').style.display = 'none';
-        renderCategory();
-        alert('分类信息修改成功！');
-    }
-
-    // 打开编辑用户弹窗
-    function openEditUser(id) {
-        const list = JSON.parse(localStorage.getItem('adminUsers'));
-        const user = list.find(u => u.id === id);
-        if (!user) return;
-        document.getElementById('editUserId').value = user.id;
-        document.getElementById('editUserName').value = user.username;
-        document.getElementById('editUserRole').value = user.role;
-        document.getElementById('editUserModal').style.display = 'flex';
-    }
-
-    // 保存编辑用户
-    function saveEditUser() {
-        const id = Number(document.getElementById('editUserId').value);
-        const role = document.getElementById('editUserRole').value;
-
-        let list = JSON.parse(localStorage.getItem('adminUsers'));
-        const idx = list.findIndex(u => u.id === id);
-        list[idx] = { ...list[idx], role };
-        localStorage.setItem('adminUsers', JSON.stringify(list));
-
-        document.getElementById('editUserModal').style.display = 'none';
-        renderUser();
-        alert('用户权限修改成功！');
-    }
-
-    // 页面加载初始化
-    window.onload = function () {
-        initData();
-        renderPending();
-        renderOfficial();
-        renderCategory();
-        renderUser();
-        initAuthState();
-    };
-
-    // 初始化登录状态
-    function initAuthState() {
-        const isLogin = localStorage.getItem('isLogin') === 'true';
-        const username = localStorage.getItem('username') || '管理员';
-        if (isLogin) {
-            document.getElementById('unloginState').style.display = 'none';
-            document.getElementById('loginState').style.display = 'block';
-            document.getElementById('currentUsername').textContent = username;
-        } else {
-            document.getElementById('unloginState').style.display = 'block';
-            document.getElementById('loginState').style.display = 'none';
-        }
-    }
-
-    // 打开登录注册弹窗
-    function openAuthModal(type) {
-        document.getElementById('authModal').style.display = 'flex';
-        switchModal(type);
-    }
-
-    // 切换登录/注册
-    function switchModal(type) {
-        if (type === 'login') {
-            document.getElementById('loginBox').style.display = 'block';
-            document.getElementById('registerBox').style.display = 'none';
-        } else {
-            document.getElementById('loginBox').style.display = 'none';
-            document.getElementById('registerBox').style.display = 'block';
-        }
-    }
-
-    // 登录逻辑
-    function handleLogin() {
-        const username = document.getElementById('loginUsername').value.trim();
-        const password = document.getElementById('loginPassword').value.trim();
-        const users = JSON.parse(localStorage.getItem('adminUsers') || '[]');
-        const user = users.find(u => u.username === username && u.password === password);
-
-        if (user) {
-            localStorage.setItem('isLogin', 'true');
-            localStorage.setItem('username', username);
-            initAuthState();
-            document.getElementById('authModal').style.display = 'none';
-            alert('登录成功！');
-        } else {
-            alert('账号或密码错误！');
-        }
-    }
-
-    // 注册逻辑
-    function handleRegister() {
-        const username = document.getElementById('regUsername').value.trim();
-        const pwd = document.getElementById('regPassword').value.trim();
-        const cpwd = document.getElementById('regConfirmPwd').value.trim();
-
-        if (!username || !pwd || pwd !== cpwd) {
-            alert('请填写完整信息，两次密码需一致！');
-            return;
-        }
-
-        const users = JSON.parse(localStorage.getItem('adminUsers') || '[]');
-        if (users.some(u => u.username === username)) {
-            alert('该账号已存在！');
-            return;
-        }
-
-        const maxId = users.length > 0 ? Math.max(...users.map(u => u.id)) : 4000;
-        users.push({
-            id: maxId + 1,
-            username: username,
-            password: pwd,
-            role: '普通管理员',
-            time: new Date().toISOString().split('T')[0]
-        });
-        localStorage.setItem('adminUsers', JSON.stringify(users));
-
-        renderUser();
-        alert('注册成功！请登录');
-        switchModal('login');
-    }
-
-    // 退出登录
-    function handleLogout() {
-        localStorage.removeItem('isLogin');
-        localStorage.removeItem('username');
-        initAuthState();
-        alert('已退出登录');
-    }
-
-    // 侧边栏导航切换
-    document.querySelectorAll('.nav-item').forEach(item => {
-        item.addEventListener('click', () => {
-            document.querySelectorAll('.nav-item').forEach(i => i.classList.remove('active'));
-            item.classList.add('active');
-            const target = item.dataset.target;
-            document.querySelectorAll('.content-module').forEach(m => m.classList.remove('active'));
-            document.getElementById(target).classList.add('active');
-        });
-    });
-
-    // 点击遮罩关闭弹窗
-    document.querySelectorAll('.modal-overlay').forEach(modal => {
-        modal.addEventListener('click', (e) => {
-            if (e.target === modal) modal.style.display = 'none';
-        });
-    });
-</script>
+<script src="./admin.js"></script>
 </body>
 </html>

@@ -1,0 +1,221 @@
+/* Extracted from frontend/pages/admin.html */
+        /* 全局基础样式重置 */
+        body {
+            margin: 0;
+            padding: 0;
+            font-family: "Microsoft YaHei", sans-serif;
+            display: flex;
+            height: 100vh;
+            overflow: hidden;
+            background-color: #f8f9fa;
+        }
+
+        /* 侧边栏容器样式 */
+        .sidebar {
+            width: 220px;
+            background-color: #212529;
+            color: #fff;
+            height: 100%;
+            display: flex;
+            flex-direction: column;
+            justify-content: space-between;
+            flex-shrink: 0;
+            transition: all 0.3s ease;
+        }
+
+        /* 侧边栏Logo样式 */
+        .sidebar .logo {
+            text-align: center;
+            padding: 20px;
+            border-bottom: 1px solid #444;
+            font-size: 24px;
+            font-weight: bold;
+        }
+
+        /* 侧边栏导航列表样式 */
+        .sidebar .nav-list {
+            list-style: none;
+            padding: 0;
+            margin: 0;
+            flex: 1;
+        }
+
+        /* 侧边栏导航项样式 */
+        .sidebar .nav-item {
+            padding: 12px 20px;
+            cursor: pointer;
+            transition: background-color 0.3s, padding-left 0.3s;
+            position: relative;
+            font-size: 16px;
+        }
+
+        /* 导航项hover交互样式 */
+        .sidebar .nav-item:hover {
+            background-color: #343a40;
+            padding-left: 25px;
+        }
+
+        /* 导航项激活状态样式（当前选中页） */
+        .sidebar .nav-item.active {
+            background-color: #0d6efd;
+            padding-left: 25px;
+        }
+
+        /* 激活项左侧高亮条样式 */
+        .sidebar .nav-item.active::before {
+            content: '';
+            position: absolute;
+            left: 0;
+            top: 0;
+            height: 100%;
+            width: 4px;
+            background-color: #fff;
+        }
+
+        /* 侧边栏用户信息区样式 */
+        .sidebar .user-info {
+            padding: 15px 20px;
+            border-top: 1px solid #444;
+            text-align: center;
+        }
+
+        /* 用户信息区用户名显示样式 */
+        .sidebar .user-info .username {
+            display: block;
+            margin-bottom: 10px;
+            font-size: 14px;
+        }
+
+        /* 主内容区容器样式 */
+        .main-content {
+            flex: 1;
+            padding: 20px;
+            overflow-y: auto;
+        }
+
+        /* 内容卡片样式（各功能模块容器） */
+        .content-card {
+            background-color: #fff;
+            border-radius: 8px;
+            box-shadow: 0 0 10px rgba(0,0,0,0.1);
+            padding: 20px;
+            margin-bottom: 20px;
+            transition: all 0.3s ease;
+        }
+
+        /* 卡片标题样式 */
+        .card-title {
+            border-bottom: 1px solid #eee;
+            padding-bottom: 10px;
+            margin-bottom: 15px;
+            font-size: 18px;
+            font-weight: 600;
+        }
+
+        /* 搜索栏容器样式 */
+        .search-bar {
+            display: flex;
+            gap: 10px;
+            margin-bottom: 15px;
+            align-items: center;
+        }
+
+        /* 搜索输入框样式 */
+        .search-input {
+            flex: 1;
+            padding: 8px 12px;
+            border: 1px solid #ced4da;
+            border-radius: 4px;
+            font-size: 14px;
+        }
+
+        /* 内容模块基础样式（默认隐藏） */
+        .content-module {
+            display: none;
+        }
+
+        /* 内容模块激活样式（当前显示页） */
+        .content-module.active {
+            display: block;
+            animation: fadeIn 0.5s ease;
+        }
+
+        /* 模块淡入动画定义 */
+        @keyframes fadeIn {
+            from { opacity: 0; transform: translateY(10px); }
+            to { opacity: 1; transform: translateY(0); }
+        }
+
+        /* 空数据提示样式 */
+        .empty-tip {
+            color: #6c757d;
+        }
+
+        /* 弹窗遮罩层样式 */
+        .modal-overlay {
+            position: fixed;
+            top: 0;
+            left: 0;
+            width: 100vw;
+            height: 100vh;
+            background: rgba(0,0,0,0.5);
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            z-index: 9999;
+            display: none;
+        }
+
+        /* 弹窗内容容器样式 */
+        .modal-box {
+            width: 420px;
+            background: #fff;
+            border-radius: 10px;
+            box-shadow: 0 0 20px rgba(0,0,0,0.2);
+            padding: 30px;
+        }
+
+        /* 弹窗标题样式 */
+        .modal-title {
+            text-align: center;
+            margin-bottom: 25px;
+            font-size: 22px;
+            font-weight: bold;
+            color: #333;
+        }
+
+        /* 表单控件样式 */
+        .form-control {
+            margin-bottom: 15px;
+            height: 45px;
+        }
+
+        /* 弹窗按钮样式 */
+        .modal-btn {
+            width: 100%;
+            height: 45px;
+            font-size: 16px;
+            margin-top: 10px;
+        }
+
+        /* 弹窗切换链接样式 */
+        .modal-switch {
+            text-align: center;
+            margin-top: 15px;
+            font-size: 14px;
+            color: #6c757d;
+        }
+
+        /* 自定义黄色警告按钮样式（编辑按钮专用） */
+        .btn-warning-custom {
+            background-color: #ffc107;
+            border-color: #ffc107;
+            color: #000;
+        }
+
+        /* 编辑按钮hover样式 */
+        .btn-warning-custom:hover {
+            background-color: #e0a800;
+            border-color: #d39e00;
+            color: #000;
+        }
