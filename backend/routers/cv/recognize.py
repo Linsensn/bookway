@@ -168,20 +168,20 @@ async def recognize_book(
             except Exception as e:
                 logger.error(f"[Debug] 保存 OCR 裁切图片异常: {e}")
 
-            # TODO: 三级检索逻辑 
-            # book_entity = triple_stage_search(title_text, db)
+        # TODO: 三级检索逻辑 
+        # book_entity = triple_stage_search(title_text, db)
 
-            # 组装结果结构
-            result_list.append(
-                BookInfo(
-                    title=title_text,
-                    author="待检索",
-                    cover_url="", 
-                    recommendation=f"OCR 原始置信度: {ocr_conf:.2f}",
-                    ar_render_coord=ar_coord,
-                    search_level=SearchLevelEnum.PRIMARY
-                )
+        # 组装结果结构
+        result_list.append(
+            BookInfo(
+                title=title_text,
+                author="待检索",
+                cover_url="", 
+                recommendation=f"OCR 原始置信度: {ocr_conf:.2f}",
+                ar_render_coord=ar_coord,
+                search_level=SearchLevelEnum.PRIMARY
             )
+        )
 
 
     # 组装最终结果数据并响应前端
