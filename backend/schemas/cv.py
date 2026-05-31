@@ -16,10 +16,12 @@ class SearchLevelEnum(str, Enum):
     搜索层级枚举，表示图像识别过程中不同算法的命中层级，用于区分识别结果的来源和置信度评估。
     
     attributes:
+        PRIMARY: 原始书名，未经过搜索
         SQL: 通过 SQL 精确匹配获得的结果，通常具有最高的置信度，因为它基于结构化数据的直接查询。
         Levenshtein: 通过 Levenshtein 编辑距离算法获得的结果，适用于 OCR 识别文本与数据库记录之间的模糊匹配，置信度较高但可能存在误差。
         LLM: 通过大语言模型（LLM）推理获得的结果，
     """
+    PRIMARY = "PRIMARY"
     SQL = "SQL"
     Levenshtein = "Levenshtein"
     LLM = "LLM"
@@ -41,8 +43,9 @@ class BookInfo(BaseModel):
         normalized_h(float): 书脊框高度比例 (0-1)
         
         # 算法指标
-        confidence(float): 综合置信度 (0-1)
-        search_level(SearchLevelEnum): 命中层级：SQL / Levenshtein / LLM
+        yolo_confidence: float = Field(..., description="YOLO 置信度", example=0.85)
+        ocr_confidence: float = Field(..., description="OCR 置信度", example=0.90)
+        search_level: SearchLevelEnum = Field(..., description="命中层级：SQL / Levenshtein / LLM", example="Levenshtein")
     """
     
     title: str = Field(..., description="图书名称", example="深度学习")
@@ -57,7 +60,8 @@ class BookInfo(BaseModel):
     normalized_h: float = Field(..., description="书脊框高度比例", example=0.36)
     
     # 算法指标
-    confidence: float = Field(..., description="综合置信度", example=0.85)
+    yolo_confidence: float = Field(..., description="YOLO 置信度", example=0.85)
+    ocr_confidence: float = Field(..., description="OCR 置信度", example=0.90)
     search_level: SearchLevelEnum = Field(..., description="命中层级：SQL / Levenshtein / LLM", example="Levenshtein")
 
 class RecognizeResponseData(BaseModel):

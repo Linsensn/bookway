@@ -34,12 +34,12 @@ class VisionEngine:
         self.input_name = self.session.get_inputs()[0].name
         self.output_name = self.session.get_outputs()[0].name
 
-    def run(self, img_1280: np.ndarray, conf_threshold: float = 0.25):
+    def run(self, img_source: np.ndarray, conf_threshold: float = 0.25):
         """
         执行多尺度视觉计算：降采样全景定位 -> 原分辨率坐标逆推 -> OpenCV 透视截取
         
         Args:
-            img_1280 (np.ndarray): 输入的原始超清图像，要求尺寸为 1280x1280，BGR 格式。
+            img_source (np.ndarray): 前端传入的等比例缩放超清图像（长边最大为 1280px，不做强制裁剪），BGR格式。
             conf_threshold (float): 置信度阈值，默认为 0.25。低于该阈值的检测结果将被过滤掉。
         
         Returns:
@@ -56,11 +56,11 @@ class VisionEngine:
         start_time = time.time()
         
         # 等比例缩放与 Letterbox 填充
-        h, w = img_1280.shape[:2]
+        h, w = img_source.shape[:2]
         ratio = 640.0 / max(h, w)
         new_w, new_h = int(w * ratio), int(h * ratio)
         
-        resized_img = cv2.resize(img_1280, (new_w, new_h), interpolation=cv2.INTER_LINEAR)
+        resized_img = cv2.resize(img_source, (new_w, new_h), interpolation=cv2.INTER_LINEAR)
         
         pad_w = (640 - new_w) / 2.0
         pad_h = (640 - new_h) / 2.0
@@ -137,8 +137,70 @@ class VisionEngine:
                 pts_dst = np.float32([[0, 0], [dst_w, 0], [0, dst_h], [dst_w, dst_h]])
                 
                 matrix = cv2.getPerspectiveTransform(pts_source, pts_dst)
-                spine_tensor = cv2.warpPerspective(img_1280, matrix, (dst_w, dst_h))
+                spine_tensor = cv2.warpPerspective(img_source, matrix, (dst_w, dst_h))
                 
                 spine_tensors.append(spine_tensor)
 
         return spine_tensors, ar_raw_list, best_overall_score
+    
+    @staticmethod
+    def filter_contained_boxes(ar_raw_list, spine_tensors, iom_thresh=0.8):
+        """
+        通过 IoM (包含率) 过滤掉被大框嵌套的小框。
+        
+        Args:
+            param1 (type): 参数描述及业务约束
+        
+        Returns:
+            type: 返回数据结构或业务含义
+        
+        Raises:
+            CustomAPIException: 当触发特定状态码(如 30001)时抛出
+        """
+        
+        keep_indices = []
+        n = len(ar_raw_list)
+        rects = []
+        
+        # 提前计算所有框的绝对坐标 (x1, y1, x2, y2) 和面积
+        for ar in ar_raw_list:
+            cx, cy = ar["normalized_x"], ar["normalized_y"]
+            w, h = ar["normalized_w"], ar["normalized_h"]
+            x1, y1 = cx - w/2, cy - h/2
+            x2, y2 = cx + w/2, cy + h/2
+            area = w * h
+            rects.append((x1, y1, x2, y2, area))
+            
+        for i in range(n):
+            is_contained = False
+            box_i = rects[i]
+            
+            for j in range(n):
+                if i == j: 
+                    continue
+                box_j = rects[j]
+                
+                # 计算相交区域坐标
+                ix1 = max(box_i[0], box_j[0])
+                iy1 = max(box_i[1], box_j[1])
+                ix2 = min(box_i[2], box_j[2])
+                iy2 = min(box_i[3], box_j[3])
+                
+                iw = max(0, ix2 - ix1)
+                ih = max(0, iy2 - iy1)
+                inter_area = iw * ih
+                
+                # 核心逻辑：如果相交面积占框 i 总面积的比例 > 设定阈值，且框 j 比框 i 大
+                # 说明框 i 被框 j 包含了
+                if inter_area / box_i[4] > iom_thresh and box_j[4] > box_i[4]:
+                    is_contained = True
+                    break
+                    
+            if not is_contained:
+                keep_indices.append(i)
+                
+        # 根据保留的索引重构列表
+        filtered_ar = [ar_raw_list[i] for i in keep_indices]
+        filtered_tensors = [spine_tensors[i] for i in keep_indices]
+        
+        return filtered_ar, filtered_tensors
