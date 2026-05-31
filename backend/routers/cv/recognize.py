@@ -84,6 +84,13 @@ async def recognize_book(
     if not spine_tensors:
         raise CustomAPIException(code=ErrorCode.YOLO_CONF_TOO_LOW)
     
+    # 调用过滤算法清洗嵌套框 
+    ar_raw_list, spine_tensors = VisionEngine.filter_contained_boxes(
+        ar_raw_list, 
+        spine_tensors, 
+        iom_thresh=0.75
+    )
+    
     # IS_DEBUG：YOLO 整体标注与目录初始化
     save_dir = ""
     if IS_DEBUG:
@@ -120,8 +127,16 @@ async def recognize_book(
     
     for idx, (ar_coord, spine_img) in enumerate(zip(ar_raw_list, spine_tensors)):
         
-        # 调用 ocr 引擎
-        ocr_res = ocr_engine.ocr(spine_img, det=False, cls=False)
+        # 针对每一张单独裁切出来的书脊小图进行长宽比判断
+        h, w = spine_img.shape[:2]
+        if h > w * 1.5:  
+            # 如果是垂直书脊，使其逆时针旋转 90 度躺平
+            process_img = cv2.rotate(spine_img, cv2.ROTATE_90_COUNTERCLOCKWISE)
+        else:
+            process_img = spine_img
+
+        # 把旋转后的 process_img 传给 OCR 引擎
+        ocr_res = ocr_engine.ocr(process_img, det=False, cls=False)
         
         title_text = "未知书名"
         ocr_conf = 0.0
@@ -133,37 +148,14 @@ async def recognize_book(
         # 保存带有文字标注的单张书脊
         if IS_DEBUG and save_dir:
             try:
-                h, w = spine_img.shape[:2]
-                pad_h = 40
-                canvas_w = max(w, 250)
-                padded_img = np.ones((h + pad_h, canvas_w, 3), dtype=np.uint8) * 255
-                padded_img[pad_h:pad_h+h, 0:w] = spine_img
-                
-                pil_img = Image.fromarray(cv2.cvtColor(padded_img, cv2.COLOR_BGR2RGB))
-                draw = ImageDraw.Draw(pil_img)
-                
-                font_paths = [
-                    "/usr/share/fonts/truetype/wqy/wqy-microhei.ttc",
-                    "/usr/share/fonts/opentype/noto/NotoSansCJK-Regular.ttc",
-                    "C:/Windows/Fonts/simhei.ttf",
-                    "simsun.ttc"
-                ]
-                font = None
-                for fp in font_paths:
-                    if os.path.exists(fp):
-                        font = ImageFont.truetype(fp, 20)
-                        break
-                if font is None:
-                    font = ImageFont.load_default()
-                    
-                display_text = f"[{idx+1}] {title_text} ({ocr_conf:.2f})"
-                draw.text((5, 10), display_text, font=font, fill=(255, 0, 0))
-                
-                final_img = cv2.cvtColor(np.array(pil_img), cv2.COLOR_RGB2BGR)
-                
+                # 过滤可能导致文件系统报错的非法字符
                 safe_title = re.sub(r'[\\/*?:"<>|]', "_", title_text)
-                crop_filename = f"ocr_{idx+1}_{safe_title}.jpg"
-                cv2.imwrite(os.path.join(save_dir, crop_filename), final_img)
+                if not safe_title.strip():
+                    safe_title = "未识别"
+                
+                # 直接保存原始小图，文件名包含 index, 书名和置信度
+                crop_filename = f"ocr_{idx+1}_{safe_title}_{ocr_conf:.2f}.jpg"
+                cv2.imwrite(os.path.join(save_dir, crop_filename), spine_img)
                 
             except Exception as e:
                 logger.error(f"[Debug] 保存 OCR 裁切图片异常: {e}")
@@ -171,15 +163,20 @@ async def recognize_book(
         # TODO: 三级检索逻辑 
         # book_entity = triple_stage_search(title_text, db)
 
+        # 从字典中取出 YOLO 置信度并移除原键，防止 **ar_coord 解包时冲突
+        yolo_conf = ar_coord.pop("confidence", 0.0)
+
         # 组装结果结构
         result_list.append(
             BookInfo(
                 title=title_text,
                 author="待检索",
                 cover_url="", 
-                recommendation=f"OCR 原始置信度: {ocr_conf:.2f}",
-                ar_render_coord=ar_coord,
-                search_level=SearchLevelEnum.PRIMARY
+                recommendation="", # 清空该字段，留给未来真正的业务推荐语
+                yolo_confidence=yolo_conf, # 明确传入 YOLO 分数
+                ocr_confidence=ocr_conf,   # 明确传入 OCR 分数
+                search_level=SearchLevelEnum.PRIMARY,
+                **ar_coord  # 剩下的只有坐标 x, y, w, h
             )
         )
 

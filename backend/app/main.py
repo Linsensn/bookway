@@ -16,6 +16,7 @@ from fastapi.middleware.cors import CORSMiddleware
 from fastapi.exceptions import RequestValidationError
 import onnxruntime as ort
 
+import logging
 from config.logger_config import setup_logger
 from config.state import MODEL_STATUS
 from sqlalchemy.exc import SQLAlchemyError
@@ -30,6 +31,8 @@ from routers.admin import admin_router
 
 # 初始化并获取 logger 实例
 logger = setup_logger()
+# 屏蔽 PaddleOCR 的内部 Debug/Info 日志，只放行 Error 级别
+logging.getLogger("ppocr").setLevel(logging.ERROR)
 
 # 生命周期管理
 @asynccontextmanager
@@ -67,15 +70,12 @@ async def lifespan(app: FastAPI):
 
         # 加载 PaddleOCR 模型
         logger.info("[BookWay 引擎启动] 正在挂载 PaddleOCR 文本识别模型权重...")
-        ocr_path = os.path.join(base_dir, "algorithm", "weights",  "paddle_ocr", "ppocr_mobilev4_rec_book_title_v2")
+        ocr_path = os.path.join(base_dir, "algorithm", "weights",  "paddle_ocr")
         app.state.ocr_engine = PaddleOCR(
                 rec_model_dir=ocr_path,
                 lang="ch",                 # 使用中文轻量级字典
-                det=False,                 # 关闭自带的检测器，用 YOLO
                 use_angle_cls=False,       # 书脊已由 YOLO 摆正，无需方向分类
-                use_gpu=False,             # 适配纯 CPU 服务器
                 enable_mkldnn=True,        # 开启 Intel MKL-DNN 加速，让 CPU 推理速度翻倍
-                show_log=False                            
             )
         MODEL_STATUS["ocr"] = True
         logger.info(f"PaddleOCR 文本识别模型加载完毕 ({ocr_path})")
