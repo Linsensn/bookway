@@ -142,3 +142,65 @@ class VisionEngine:
                 spine_tensors.append(spine_tensor)
 
         return spine_tensors, ar_raw_list, best_overall_score
+    
+    @staticmethod
+    def filter_contained_boxes(ar_raw_list, spine_tensors, iom_thresh=0.8):
+        """
+        通过 IoM (包含率) 过滤掉被大框嵌套的小框。
+        
+        Args:
+            param1 (type): 参数描述及业务约束
+        
+        Returns:
+            type: 返回数据结构或业务含义
+        
+        Raises:
+            CustomAPIException: 当触发特定状态码(如 30001)时抛出
+        """
+        
+        keep_indices = []
+        n = len(ar_raw_list)
+        rects = []
+        
+        # 提前计算所有框的绝对坐标 (x1, y1, x2, y2) 和面积
+        for ar in ar_raw_list:
+            cx, cy = ar["normalized_x"], ar["normalized_y"]
+            w, h = ar["normalized_w"], ar["normalized_h"]
+            x1, y1 = cx - w/2, cy - h/2
+            x2, y2 = cx + w/2, cy + h/2
+            area = w * h
+            rects.append((x1, y1, x2, y2, area))
+            
+        for i in range(n):
+            is_contained = False
+            box_i = rects[i]
+            
+            for j in range(n):
+                if i == j: 
+                    continue
+                box_j = rects[j]
+                
+                # 计算相交区域坐标
+                ix1 = max(box_i[0], box_j[0])
+                iy1 = max(box_i[1], box_j[1])
+                ix2 = min(box_i[2], box_j[2])
+                iy2 = min(box_i[3], box_j[3])
+                
+                iw = max(0, ix2 - ix1)
+                ih = max(0, iy2 - iy1)
+                inter_area = iw * ih
+                
+                # 核心逻辑：如果相交面积占框 i 总面积的比例 > 设定阈值，且框 j 比框 i 大
+                # 说明框 i 被框 j 包含了
+                if inter_area / box_i[4] > iom_thresh and box_j[4] > box_i[4]:
+                    is_contained = True
+                    break
+                    
+            if not is_contained:
+                keep_indices.append(i)
+                
+        # 根据保留的索引重构列表
+        filtered_ar = [ar_raw_list[i] for i in keep_indices]
+        filtered_tensors = [spine_tensors[i] for i in keep_indices]
+        
+        return filtered_ar, filtered_tensors

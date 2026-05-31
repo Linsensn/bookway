@@ -4,8 +4,9 @@
 *.onnx
 *.pt
 *.bin
-backend/algorithm/weights/*
-!backend/algorithm/weights/.gitkeep
+backend/algorithm/weights/**
+!backend/algorithm/weights/**/
+!backend/algorithm/weights/**/.gitkeep
 
 # Environment & IDE
 .env
