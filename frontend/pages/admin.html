@@ -35,7 +35,7 @@ Copyright (C) 2026 书途视界 All Rights Reserved.
 @Usage   : 提供管理员登录/注册入口，实现身份验证与账号创建
 @Notes   : 数据存储于localStorage，支持多管理员账号管理
 -->
-<div class="modal-overlay" id="authModal">
+<div class="modal-overlay hidden" id="authModal">
     <div class="modal-box" id="loginBox">
         <div class="modal-title">管理员登录</div>
         <div class="mb-3">
@@ -51,7 +51,7 @@ Copyright (C) 2026 书途视界 All Rights Reserved.
             还没有账号？<a href="javascript:switchModal('register')">立即注册</a>
         </div>
     </div>
-    <div class="modal-box" id="registerBox" style="display:none;">
+    <div class="modal-box hidden" id="registerBox">
         <div class="modal-title">管理员注册</div>
         <div class="mb-3">
             <label>账号</label>
@@ -77,7 +77,7 @@ Copyright (C) 2026 书途视界 All Rights Reserved.
 @Usage   : 提供待审核书籍新增与编辑功能
 @Notes   : 对接 /api/v1/admin/pending-books 相关接口
 -->
-<div class="modal-overlay" id="pendingBookModal">
+<div class="modal-overlay hidden" id="pendingBookModal">
     <div class="modal-box">
         <div class="modal-title" id="pendingBookModalTitle">待审核图书</div>
         <input type="hidden" id="pendingBookId">
@@ -130,7 +130,7 @@ Copyright (C) 2026 书途视界 All Rights Reserved.
 @Usage   : 提供正式书库图书信息修改功能
 @Notes   : 支持修改图书名称、作者、出版社、库存，修改后实时更新
 -->
-<div class="modal-overlay" id="editBookModal">
+<div class="modal-overlay hidden" id="editBookModal">
     <div class="modal-box">
         <div class="modal-title">编辑图书信息</div>
         <input type="hidden" id="editBookId">
@@ -141,6 +141,10 @@ Copyright (C) 2026 书途视界 All Rights Reserved.
         <div class="mb-3">
             <label>作者</label>
             <input type="text" class="form-control" id="editBookAuthor">
+        </div>
+        <div class="mb-3">
+            <label>ISBN</label>
+            <input type="text" class="form-control" id="editBookIsbn">
         </div>
         <div class="mb-3">
             <label>出版社</label>
@@ -159,7 +163,7 @@ Copyright (C) 2026 书途视界 All Rights Reserved.
 @Usage   : 提供正式书库新增图书功能
 @Notes   : 对接 POST /api/v1/admin/books 接口
 -->
-<div class="modal-overlay" id="createBookModal">
+<div class="modal-overlay hidden" id="createBookModal">
     <div class="modal-box">
         <div class="modal-title">新增图书</div>
         <div class="mb-3">
@@ -199,7 +203,7 @@ Copyright (C) 2026 书途视界 All Rights Reserved.
 @Usage   : 提供图书分类新增和修改功能
 @Notes   : 对接 /api/v1/admin/categories 相关接口
 -->
-<div class="modal-overlay" id="categoryModal">
+<div class="modal-overlay hidden" id="categoryModal">
     <div class="modal-box">
         <div class="modal-title" id="categoryModalTitle">分类信息</div>
         <input type="hidden" id="categoryId">
@@ -216,7 +220,7 @@ Copyright (C) 2026 书途视界 All Rights Reserved.
 @Usage   : 提供管理员用户权限修改功能
 @Notes   : 支持修改用户角色（超级/普通/只读管理员），实现权限分级
 -->
-<div class="modal-overlay" id="editUserModal">
+<div class="modal-overlay hidden" id="editUserModal">
     <div class="modal-box">
         <div class="modal-title">编辑用户权限</div>
         <input type="hidden" id="editUserId">
@@ -259,7 +263,7 @@ Copyright (C) 2026 书途视界 All Rights Reserved.
                 <button class="btn btn-outline-success btn-register" onclick="openAuthModal('register')">注册</button>
             </div>
         </div>
-        <div id="loginState" style="display:none;">
+        <div id="loginState" class="hidden">
             <span class="username">欢迎，<span id="currentUsername">管理员</span></span>
             <button class="btn btn-outline-danger btn-logout" onclick="handleLogout()">退出登录</button>
         </div>

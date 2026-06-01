@@ -13,6 +13,14 @@
     let pendingRequestId = 0;
     let officialRequestId = 0;
 
+    function showElement(elementId) {
+        document.getElementById(elementId).classList.remove('hidden');
+    }
+
+    function hideElement(elementId) {
+        document.getElementById(elementId).classList.add('hidden');
+    }
+
     function clearAdminAuth() {
         localStorage.removeItem('token');
         localStorage.removeItem('username');
@@ -408,7 +416,7 @@
             }
         }
 
-        document.getElementById('pendingBookModal').style.display = 'flex';
+        showElement('pendingBookModal');
     }
 
     async function savePendingBook() {
@@ -451,7 +459,7 @@
                 body: JSON.stringify(payload)
             });
 
-            document.getElementById('pendingBookModal').style.display = 'none';
+            hideElement('pendingBookModal');
             await renderPending(document.getElementById('pendingSearch').value.trim());
             await renderPendingStats();
             alert(id ? '待审核图书更新成功' : '待审核图书添加成功');
@@ -530,9 +538,10 @@
             document.getElementById('editBookId').value = book.id;
             document.getElementById('editBookName').value = book.title || '';
             document.getElementById('editBookAuthor').value = book.author || '';
+            document.getElementById('editBookIsbn').value = book.isbn || '';
             document.getElementById('editBookPublisher').value = book.publisher || '';
             document.getElementById('editBookStock').value = '';
-            document.getElementById('editBookModal').style.display = 'flex';
+            showElement('editBookModal');
         } catch (error) {
             alert(error.message || '图书详情获取失败');
         }
@@ -543,6 +552,7 @@
         const id = Number(document.getElementById('editBookId').value);
         const name = document.getElementById('editBookName').value.trim();
         const author = document.getElementById('editBookAuthor').value.trim();
+        const isbn = document.getElementById('editBookIsbn').value.trim();
         const publisher = document.getElementById('editBookPublisher').value.trim();
 
         if (!name || !author) {
@@ -556,11 +566,12 @@
                 body: JSON.stringify({
                     title: name,
                     author,
+                    isbn: isbn || null,
                     publisher: publisher || null
                 })
             });
 
-            document.getElementById('editBookModal').style.display = 'none';
+            hideElement('editBookModal');
             await renderOfficial(document.getElementById('officialSearch').value.trim());
             alert('图书信息修改成功');
         } catch (error) {
@@ -589,7 +600,7 @@
         document.getElementById('createBookPublishDate').value = '';
         document.getElementById('createBookCoverUrl').value = '';
         document.getElementById('createBookSummary').value = '';
-        document.getElementById('createBookModal').style.display = 'flex';
+        showElement('createBookModal');
     }
 
     async function saveCreateBook() {
@@ -622,7 +633,7 @@
                 body: JSON.stringify(payload)
             });
 
-            document.getElementById('createBookModal').style.display = 'none';
+            hideElement('createBookModal');
             await renderOfficial(document.getElementById('officialSearch').value.trim());
             alert('图书创建成功');
         } catch (error) {
@@ -636,7 +647,7 @@
         document.getElementById('categoryId').value = id || '';
         document.getElementById('categoryName').value = category?.name || '';
         document.getElementById('categoryModalTitle').textContent = id ? '编辑分类' : '新增分类';
-        document.getElementById('categoryModal').style.display = 'flex';
+        showElement('categoryModal');
     }
 
     // 保存分类
@@ -655,7 +666,7 @@
                 body: JSON.stringify({ name })
             });
 
-            document.getElementById('categoryModal').style.display = 'none';
+            hideElement('categoryModal');
             await renderCategory();
             alert(id ? '分类修改成功' : '分类新增成功');
         } catch (error) {
@@ -739,7 +750,7 @@
             document.getElementById('editUserId').value = user.id;
             document.getElementById('editUserName').value = user.username;
             document.getElementById('editUserRole').value = user.role;
-            document.getElementById('editUserModal').style.display = 'flex';
+            showElement('editUserModal');
         } catch (error) {
             alert(error.message || '管理员详情获取失败');
         }
@@ -756,7 +767,7 @@
                 body: JSON.stringify({ role })
             });
 
-            document.getElementById('editUserModal').style.display = 'none';
+            hideElement('editUserModal');
             await renderUser();
             alert('用户权限修改成功');
         } catch (error) {
@@ -801,29 +812,29 @@
         const token = localStorage.getItem('token');
         const username = localStorage.getItem('username') || '管理员';
         if (token) {
-            document.getElementById('unloginState').style.display = 'none';
-            document.getElementById('loginState').style.display = 'block';
+            hideElement('unloginState');
+            showElement('loginState');
             document.getElementById('currentUsername').textContent = username;
         } else {
-            document.getElementById('unloginState').style.display = 'block';
-            document.getElementById('loginState').style.display = 'none';
+            showElement('unloginState');
+            hideElement('loginState');
         }
     }
 
     // 打开登录注册弹窗
     function openAuthModal(type) {
-        document.getElementById('authModal').style.display = 'flex';
+        showElement('authModal');
         switchModal(type);
     }
 
     // 切换登录/注册
     function switchModal(type) {
         if (type === 'login') {
-            document.getElementById('loginBox').style.display = 'block';
-            document.getElementById('registerBox').style.display = 'none';
+            showElement('loginBox');
+            hideElement('registerBox');
         } else {
-            document.getElementById('loginBox').style.display = 'none';
-            document.getElementById('registerBox').style.display = 'block';
+            hideElement('loginBox');
+            showElement('registerBox');
         }
     }
 
@@ -856,7 +867,7 @@
             localStorage.setItem('username', data.nickname || username);
             localStorage.setItem('role', data.role || '');
             initAuthState();
-            document.getElementById('authModal').style.display = 'none';
+            hideElement('authModal');
             alert('登录成功');
         } catch (error) {
             alert(error.message || '账号或密码错误');
@@ -893,7 +904,7 @@
 
             await renderUser();
             alert('管理员创建成功');
-            document.getElementById('authModal').style.display = 'none';
+            hideElement('authModal');
         } catch (error) {
             alert(error.message || '管理员创建失败');
         }
@@ -928,6 +939,6 @@
     // 点击遮罩关闭弹窗
     document.querySelectorAll('.modal-overlay').forEach(modal => {
         modal.addEventListener('click', (e) => {
-            if (e.target === modal) modal.style.display = 'none';
+            if (e.target === modal) hideElement(modal.id);
         });
     });

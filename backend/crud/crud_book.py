@@ -9,7 +9,7 @@ Copyright (C) 2026 书途视界 All Rights Reserved.
 """
 
 from sqlalchemy.orm import Session
-from sqlalchemy import desc
+from sqlalchemy import desc, cast, String
 from typing import Optional
 
 from models.book import Book
@@ -77,18 +77,16 @@ def get_books(db: Session, page: int, page_size: int, keyword: Optional[str] = N
     if keyword:
         keyword = keyword.strip()
     if keyword:
-        if keyword.isdigit():
-            query = query.filter(Book.id == int(keyword))
-        else:
-            query = query.filter(
-                (Book.title.contains(keyword)) |
-                (Book.author.contains(keyword)) |
-                (Book.publisher.contains(keyword)) |
-                (Book.isbn.contains(keyword))
-            )
+        query = query.filter(
+            (cast(Book.id, String).contains(keyword)) |
+            (Book.title.contains(keyword)) |
+            (Book.author.contains(keyword)) |
+            (Book.publisher.contains(keyword)) |
+            (Book.isbn.contains(keyword))
+        )
     # 连表过滤 category
     if category:
-        query = query.join(Book.category).filter(Category.name == category)
+        query = query.outerjoin(Book.category).filter(Category.name == category)
         
     total = query.count()
     books = query.order_by(desc(Book.created_at)).offset((page - 1) * page_size).limit(page_size).all()
