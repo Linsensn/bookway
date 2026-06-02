@@ -24,7 +24,7 @@ from utils.response import success
 from utils.exceptions import CustomAPIException, ErrorCode
 from utils.deps import get_db
 from utils.vision_engine import VisionEngine
-
+from utils.levenshtein import OCRMatcher
 # TODO: 后续导入检索服务
 
 router = APIRouter(tags=["视觉算法"])
