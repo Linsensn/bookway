@@ -40,7 +40,7 @@ class Book(BaseModel):
     publish_date = Column(Date, nullable=True, comment="出版日期")
     cover_url = Column(Text, nullable=True, comment="封面图片URL")
     summary = Column(Text, nullable=True, comment="图书简介")
-    category_id = Column(Integer, ForeignKey("categories.id"), nullable=True, comment="分类ID")
+    category_id = Column(Integer, ForeignKey("categories.id", ondelete="SET NULL"), nullable=True, comment="分类ID")
     # 建立与 Category 的关联对象
     category = relationship("Category", back_populates="books")
 

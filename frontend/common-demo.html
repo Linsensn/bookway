@@ -1,0 +1,192 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>BookWay 公共样式预览</title>
+    <link rel="stylesheet" href="./css/common.css">
+</head>
+<body>
+    <div class="bw-page">
+        <header class="bw-header">
+            <div class="bw-header__brand">BookWay 图书管理系统</div>
+            <nav class="bw-header__nav">
+                <a class="bw-header__link is-active" href="#">首页</a>
+                <a class="bw-header__link" href="#">书库</a>
+                <a class="bw-header__link" href="#">管理员</a>
+            </nav>
+        </header>
+
+        <div class="bw-layout">
+            <aside class="bw-sidebar">
+                <div class="bw-sidebar__logo">BookWay</div>
+                <ul class="bw-sidebar__nav">
+                    <li class="bw-sidebar__item is-active">待确认书库</li>
+                    <li class="bw-sidebar__item">正式书库</li>
+                    <li class="bw-sidebar__item">分类管理</li>
+                    <li class="bw-sidebar__item">权限管理</li>
+                    <li class="bw-sidebar__item">系统设置</li>
+                </ul>
+            </aside>
+
+            <main class="bw-main">
+                <div class="bw-toolbar">
+                    <div>
+                        <h1 class="bw-card__title">公共样式预览</h1>
+                        <div class="bw-text-muted">这里展示 common.css 里常用组件的实际效果。</div>
+                    </div>
+                    <div class="bw-actions">
+                        <button class="bw-btn bw-btn--secondary">取消</button>
+                        <button class="bw-btn">新增图书</button>
+                    </div>
+                </div>
+
+                <div class="bw-alert bw-alert--info">
+                    当前页面只是样式预览页，不会影响正式功能。
+                </div>
+
+                <section class="bw-card" style="margin-top: 16px;">
+                    <div class="bw-card__header">
+                        <h2 class="bw-card__title">按钮和状态</h2>
+                        <span class="bw-badge bw-badge--success">运行正常</span>
+                    </div>
+                    <div class="bw-card__body">
+                        <div class="bw-actions">
+                            <button class="bw-btn">主按钮</button>
+                            <button class="bw-btn bw-btn--secondary">次按钮</button>
+                            <button class="bw-btn bw-btn--success">成功</button>
+                            <button class="bw-btn bw-btn--warning">警告</button>
+                            <button class="bw-btn bw-btn--danger">删除</button>
+                            <button class="bw-btn bw-btn--sm">小按钮</button>
+                        </div>
+                    </div>
+                </section>
+
+                <section class="bw-card" style="margin-top: 16px;">
+                    <div class="bw-card__header">
+                        <h2 class="bw-card__title">编辑图书表单</h2>
+                    </div>
+                    <div class="bw-card__body">
+                        <form class="bw-form-grid">
+                            <label class="bw-form-field">
+                                <span class="bw-form-label">图书名称</span>
+                                <input class="bw-form-control" type="text" value="JavaScript 高级程序设计">
+                            </label>
+                            <label class="bw-form-field">
+                                <span class="bw-form-label">作者</span>
+                                <input class="bw-form-control" type="text" value="Nicholas C. Zakas">
+                            </label>
+                            <label class="bw-form-field">
+                                <span class="bw-form-label">分类</span>
+                                <select class="bw-form-select">
+                                    <option>计算机编程</option>
+                                    <option>文学小说</option>
+                                    <option>历史文化</option>
+                                </select>
+                            </label>
+                            <label class="bw-form-field">
+                                <span class="bw-form-label">库存</span>
+                                <input class="bw-form-control" type="number" value="32">
+                                <span class="bw-form-help">库存不能小于 0。</span>
+                            </label>
+                        </form>
+                    </div>
+                    <div class="bw-card__footer">
+                        <div class="bw-actions">
+                            <button class="bw-btn">保存修改</button>
+                            <button class="bw-btn bw-btn--secondary">重置</button>
+                        </div>
+                    </div>
+                </section>
+
+                <section class="bw-card" style="margin-top: 16px;">
+                    <div class="bw-card__header">
+                        <h2 class="bw-card__title">图书列表表格</h2>
+                        <div class="bw-actions">
+                            <span class="bw-badge bw-badge--warning">待确认 2</span>
+                            <span class="bw-badge bw-badge--danger">异常 1</span>
+                        </div>
+                    </div>
+                    <div class="bw-card__body">
+                        <div class="bw-table-wrap">
+                            <table class="bw-table">
+                                <thead>
+                                    <tr>
+                                        <th>图书 ID</th>
+                                        <th>名称</th>
+                                        <th>作者</th>
+                                        <th>状态</th>
+                                        <th>操作</th>
+                                    </tr>
+                                </thead>
+                                <tbody>
+                                    <tr>
+                                        <td>1001</td>
+                                        <td>JavaScript 高级程序设计</td>
+                                        <td>Nicholas C. Zakas</td>
+                                        <td><span class="bw-badge bw-badge--success">已入库</span></td>
+                                        <td>
+                                            <button class="bw-btn bw-btn--sm">编辑</button>
+                                            <button class="bw-btn bw-btn--sm bw-btn--danger">删除</button>
+                                        </td>
+                                    </tr>
+                                    <tr>
+                                        <td>1002</td>
+                                        <td>HTML5 权威指南</td>
+                                        <td>Adam Freeman</td>
+                                        <td><span class="bw-badge bw-badge--warning">待确认</span></td>
+                                        <td>
+                                            <button class="bw-btn bw-btn--sm">确认入库</button>
+                                        </td>
+                                    </tr>
+                                </tbody>
+                            </table>
+                        </div>
+                    </div>
+                </section>
+
+                <section class="bw-card" style="margin-top: 16px;">
+                    <div class="bw-card__header">
+                        <h2 class="bw-card__title">异常提示和空状态</h2>
+                    </div>
+                    <div class="bw-card__body">
+                        <div class="bw-alert bw-alert--danger">
+                            系统异常：图书信息保存失败，请检查网络后重试。
+                        </div>
+                        <div class="bw-empty">
+                            暂无待确认图书
+                        </div>
+                    </div>
+                </section>
+            </main>
+        </div>
+
+        <footer class="bw-footer">
+            Copyright 2026 BookWay
+        </footer>
+    </div>
+
+    <div class="bw-modal bw-error-dialog is-open">
+        <div class="bw-modal__dialog">
+            <div class="bw-modal__header">
+                <div class="bw-modal__icon bw-modal__icon--danger">!</div>
+                <div class="bw-modal__heading">
+                    <h2 class="bw-modal__title">异常弹窗示例</h2>
+                    <p class="bw-modal__message">当前操作没有完成，请检查原因后重试。</p>
+                </div>
+                <button class="bw-modal__close" type="button" onclick="this.closest('.bw-modal').classList.remove('is-open')">x</button>
+            </div>
+            <div class="bw-modal__body">
+                删除图书失败，可能是服务暂时不可用。
+                <div class="bw-error-detail">
+                    错误原因：请求超时，请稍后重试或联系管理员处理。
+                </div>
+            </div>
+            <div class="bw-modal__footer">
+                <button class="bw-btn bw-btn--secondary" type="button" onclick="this.closest('.bw-modal').classList.remove('is-open')">取消</button>
+                <button class="bw-btn bw-btn--danger" type="button" onclick="this.closest('.bw-modal').classList.remove('is-open')">知道了</button>
+            </div>
+        </div>
+    </div>
+</body>
+</html>

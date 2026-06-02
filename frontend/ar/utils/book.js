@@ -8,7 +8,7 @@
  * @Desc    : 书框绘制与跟踪
  */
 
-import { backendToScreen } from './coordinate.js'
+import { backendToScreen, getVideoDisplayRect } from './coordinate.js'
 import { updateArrow, hideArrow } from './arrow.js'
 
 let lastBookList = [];
@@ -53,9 +53,14 @@ function selectTrackedBook(list) {
 function drawBookBox(book) {
     const tl = backendToScreen(book.normalized_x - book.normalized_w/2, book.normalized_y - book.normalized_h/2);
     const br = backendToScreen(book.normalized_x + book.normalized_w/2, book.normalized_y + book.normalized_h/2);
+    const displayRect = getVideoDisplayRect();
+    const left = Math.max(displayRect.left, Math.min(tl.x, displayRect.left + displayRect.width));
+    const top = Math.max(displayRect.top, Math.min(tl.y, displayRect.top + displayRect.height));
+    const right = Math.max(displayRect.left, Math.min(br.x, displayRect.left + displayRect.width));
+    const bottom = Math.max(displayRect.top, Math.min(br.y, displayRect.top + displayRect.height));
     const box = document.createElement('div');
     box.className = 'book-box';
-    box.style.cssText = `position:fixed; left:${tl.x}px; top:${tl.y}px; width:${br.x-tl.x}px; height:${br.y-tl.y}px; border:3px solid #0f0; border-radius:4px; z-index:9997; pointer-events:none; box-shadow:0 0 10px rgba(0,255,0,0.3);`;
+    box.style.cssText = `position:fixed; left:${left}px; top:${top}px; width:${Math.max(2, right-left)}px; height:${Math.max(2, bottom-top)}px; border:3px solid #0f0; border-radius:4px; z-index:9997; pointer-events:none; box-shadow:0 0 10px rgba(0,255,0,0.3);`;
     const label = document.createElement('div');
     label.style.cssText = 'position:absolute; bottom:-22px; left:0; background:rgba(0,0,0,0.7); color:#0f0; padding:2px 6px; border-radius:3px; font-size:10px; white-space:nowrap;';
     const t = book.title || '?';
