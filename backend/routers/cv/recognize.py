@@ -90,6 +90,28 @@ async def recognize_book(
         spine_tensors, 
         iom_thresh=0.75
     )
+
+    # 按 YOLO 置信度截断 Top-K
+    MAX_BOOKS = 50  # 设定每次最多送入 OCR 识别的核心书籍数量 (5-10本)
+    
+    total_detected = len(ar_raw_list)
+    if total_detected > MAX_BOOKS:
+        # 将字典列表和图像张量打包，按 confidence 降序排序
+        combined = sorted(
+            zip(ar_raw_list, spine_tensors), 
+            key=lambda item: item[0].get("confidence", 0.0), 
+            reverse=True
+        )
+        
+        # 截取前 MAX_BOOKS 个最高置信度的结果
+        combined_top_k = combined[:MAX_BOOKS]
+        
+        # 重新解包覆盖原变量
+        ar_raw_list_tuple, spine_tensors_tuple = zip(*combined_top_k)
+        ar_raw_list = list(ar_raw_list_tuple)
+        spine_tensors = list(spine_tensors_tuple)
+        
+        logger.info(f"[Recognize] 触发置信度截断: 检测到 {total_detected} 本，仅保留 Top-{MAX_BOOKS} 送入 OCR")
     
     # IS_DEBUG：YOLO 整体标注与目录初始化
     save_dir = ""

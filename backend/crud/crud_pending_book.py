@@ -10,6 +10,7 @@ Copyright (C) 2026 书途视界 All Rights Reserved.
 
 from sqlalchemy.orm import Session
 from typing import Optional, List
+from sqlalchemy import cast, String
 from models.pending_book import PendingBook, PendingBookStatus
 from models.book import Book
 from schemas.pending_book import PendingBookUpdateRequest, PendingBookCreateRequest, PendingBookBatchReviewRequest, BatchReviewResponse
@@ -53,8 +54,14 @@ def get_pending_books(db: Session, page: int, page_size: int, status: Optional[s
     if status:
         query = query.filter(PendingBook.status == PendingBookStatus(status))
     if keyword:
+        keyword = keyword.strip()
+    if keyword:
         query = query.filter(
+            (cast(PendingBook.id, String).contains(keyword)) |
             (PendingBook.title.contains(keyword)) |
+            (PendingBook.author.contains(keyword)) |
+            (PendingBook.publisher.contains(keyword)) |
+            (PendingBook.isbn.contains(keyword)) |
             (PendingBook.search_keyword.contains(keyword))
         )
     

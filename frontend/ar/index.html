@@ -17,6 +17,7 @@ Copyright (C) 2026 书途视界 All Rights Reserved.
     <meta http-equiv="Pragma" content="no-cache">
     <meta http-equiv="Expires" content="0">
     <title>书途AR - 智能图书识别</title>
+    <link rel="stylesheet" href="/css/common.css">
     <link rel="stylesheet" href="/ar/ar.css">
 </head>
 <body>
@@ -43,7 +44,26 @@ Copyright (C) 2026 书途视界 All Rights Reserved.
 </div>
 
 <div class="landscape-hint" id="landscapeHint">
-    请将手机竖屏使用
+    请将手机横屏使用
+</div>
+
+<div class="bw-modal bw-error-dialog" id="arErrorModal">
+    <div class="bw-modal__dialog">
+        <div class="bw-modal__header">
+            <div class="bw-modal__icon bw-modal__icon--danger">!</div>
+            <div class="bw-modal__heading">
+                <h2 class="bw-modal__title" id="arErrorTitle">AR 异常</h2>
+                <p class="bw-modal__message" id="arErrorMessage">当前操作没有完成，请检查原因后重试。</p>
+            </div>
+            <button class="bw-modal__close" id="arErrorClose" type="button">x</button>
+        </div>
+        <div class="bw-modal__body">
+            <div class="bw-error-detail" id="arErrorDetail">请确认摄像头权限和网络连接正常。</div>
+        </div>
+        <div class="bw-modal__footer">
+            <button class="bw-btn bw-btn--danger" id="arErrorConfirm" type="button">知道了</button>
+        </div>
+    </div>
 </div>
 
 <script type="module" src="/ar/ar.js"></script>

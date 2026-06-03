@@ -1,5 +1,5 @@
 
-FROM ccr.ccs.tencentyun.com/bookway-studio/paddle-base:2.6.0-gpu
+FROM ccr.ccs.tencentyun.com/bookway-studio/python:3.9-slim-bookworm
 
 ENV PYTHONDONTWRITEBYTECODE=1 \
     PYTHONUNBUFFERED=1 \
@@ -8,20 +8,25 @@ ENV PYTHONDONTWRITEBYTECODE=1 \
 
 WORKDIR /app
 
-# 安装必要的系统图形库 (OpenCV 依赖)
-RUN apt-get update && apt-get install -y --no-install-recommends \
+# 换用清华源并安装必要的系统图形库 (OpenCV 依赖)
+RUN sed -i 's/deb.debian.org/mirrors.tuna.tsinghua.edu.cn/g' /etc/apt/sources.list.d/debian.sources && \
+    sed -i 's/security.debian.org/mirrors.tuna.tsinghua.edu.cn/g' /etc/apt/sources.list.d/debian.sources && \
+    apt-get update && apt-get install -y --no-install-recommends \
         libgl1 \
         libglib2.0-0 \
+        libgomp1 \
         libsm6 \
         libxext6 \
     && rm -rf /var/lib/apt/lists/*
 
 # 拷贝依赖文件并安装
 COPY backend/requirements.txt .
-# 使用清华源加速下载
-RUN pip install --no-cache-dir -r requirements.txt -i https://pypi.tuna.tsinghua.edu.cn/simple/
-
-# 拷贝代码
+# 1. 业务依赖继续使用清华源
+# 2. 彻底抛弃 -i 镜像源索引，使用 -f 让 pip 从官方大列表里自动抓取支持 cp39 且小于 2.6.0 的包
+RUN pip install --default-timeout=1000 --no-cache-dir -r requirements.txt -i https://pypi.tuna.tsinghua.edu.cn/simple/ && \
+    pip install --default-timeout=1000 --no-cache-dir "paddlepaddle<2.6.0" -f https://www.paddlepaddle.org.cn/whl/linux/mkl/avx/stable.html
+    
+    # 拷贝代码
 COPY ./backend /app/backend
 
 EXPOSE 8000
