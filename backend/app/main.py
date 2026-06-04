@@ -24,7 +24,7 @@ from utils.exceptions import CustomAPIException, custom_api_exception_handler
 from utils.exceptions import global_exception_handler, sqlalchemy_error_handler
 from utils.exceptions import http_exception_handler, validation_exception_handler
 from paddleocr import PaddleOCR
-
+import logging
 from routers import health
 from routers.admin import admin_router
 

@@ -16,7 +16,7 @@ services:
     backend:
         build:
             context: .
-            dockerfile: ./deploy/Dockerfile.dev  # 指向专用的开发镜像
+            dockerfile: ./deploy/Dockerfile.dev.cpu  # 指向专用的开发镜像
             # args:
             #     # 仅在本地开发构建时，将 PADDLE_PKG 覆盖为 GPU 版本
             #     PADDLE_PKG: "paddlepaddle-gpu==2.6.0"
