@@ -19,11 +19,11 @@ RUN sed -i 's/deb.debian.org/mirrors.tuna.tsinghua.edu.cn/g' /etc/apt/sources.li
 
 COPY backend/requirements.txt .
 # 定义构建参数，设置默认值为 CPU 版本。这样在服务器或 CI/CD 环境直接 build 时，默认拉取轻量的 CPU 版。
-ARG PADDLE_PKG="paddlepaddle==2.6.0"
+ARG PADDLE_PKG="paddlepaddle<2.6.0"
 
 # 先安装基础依赖，再安装动态指定的 Paddle 核心库
-RUN pip install --user --no-warn-script-location -r requirements.txt -i https://pypi.tuna.tsinghua.edu.cn/simple/ && \
-    pip install --user --no-warn-script-location ${PADDLE_PKG} -i https://pypi.tuna.tsinghua.edu.cn/simple/
+RUN pip install --default-timeout=1000 --user --no-warn-script-location -r requirements.txt && \
+    pip install --default-timeout=1000 --user --no-warn-script-location "${PADDLE_PKG}" -f https://www.paddlepaddle.org.cn/whl/linux/mkl/avx/stable.html
 
 # --- 第二阶段：运行阶段 ---
 FROM ccr.ccs.tencentyun.com/bookway-studio/python:3.9-slim-bookworm

@@ -1,0 +1,64 @@
+services:
+    nginx:
+        image: ccr.ccs.tencentyun.com/bookway-studio/bookway-frontend:latest
+        container_name: bookway-nginx-dev
+        ports:
+            - "80:80"
+        volumes:
+            # 将本地代码实时映射入容器，避免每次修改前端代码后需重新构建镜像
+            - ./frontend:/usr/share/nginx/html:ro
+            - ./deploy/nginx.dev.cpu.sse.conf:/etc/nginx/conf.d/default.conf:ro
+        networks:
+            - bookway-net
+        depends_on:
+            - backend
+
+    backend:
+        build:
+            context: .
+            dockerfile: ./deploy/Dockerfile.dev  # 指向专用的开发镜像
+            # args:
+            #     # 仅在本地开发构建时，将 PADDLE_PKG 覆盖为 GPU 版本
+            #     PADDLE_PKG: "paddlepaddle-gpu==2.6.0"
+        image: ccr.ccs.tencentyun.com/bookway-studio/bookway-backend:latest
+        container_name: bookway-backend-dev
+        # 挂载本地代码后，启用 FastAPI/Uvicorn 的热重载机制
+        command: uvicorn app.main:app --host 0.0.0.0 --port 8000 --reload
+        ports:
+            - "8000:8000" # 暴露后端端口，便于使用 apifox 直接进行 API 单元测试
+        environment:
+            - REDIS_HOST=redis
+            - MODEL_PATH=/app/algorithm/weights
+            - PYTHONUNBUFFERED=1
+        env_file:
+            - .env.dev
+        volumes:
+            # 双向挂载：将本地 Python 源码与权重文件直接挂载入容器
+            - ./backend:/app
+        networks:
+            - bookway-net
+        # deploy:
+        #   resources:
+        #        reservations:
+        #           # 激活 GPU 直通机制
+        #            devices:
+        #               - driver: nvidia
+        #                 count: 1
+        #                 capabilities: [gpu]
+        depends_on:
+            - redis
+        extra_hosts:
+            - "host.docker.internal:host-gateway" 
+
+    redis:
+        image: ccr.ccs.tencentyun.com/bookway-studio/redis:alpine
+        container_name: bookway-redis-dev
+        ports:
+            - "6379:6379"
+        # 移除资源限制策略，充分利用本地计算资源
+        networks:
+            - bookway-net
+
+networks:
+    bookway-net:
+        driver: bridge

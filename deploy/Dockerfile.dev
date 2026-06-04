@@ -21,11 +21,13 @@ RUN sed -i 's/deb.debian.org/mirrors.tuna.tsinghua.edu.cn/g' /etc/apt/sources.li
 
 # 拷贝依赖文件并安装
 COPY backend/requirements.txt .
-# 1. 业务依赖继续使用清华源
-# 2. 彻底抛弃 -i 镜像源索引，使用 -f 让 pip 从官方大列表里自动抓取支持 cp39 且小于 2.6.0 的包
+# 接收 docker-compose 传来的参数，默认给 CPU 版本兜底
+ARG PADDLE_PKG="paddlepaddle<2.6.0"
+
+# 将硬编码的 paddlepaddle 替换为变量 ${PADDLE_PKG}
 RUN pip install --default-timeout=1000 --no-cache-dir -r requirements.txt -i https://pypi.tuna.tsinghua.edu.cn/simple/ && \
-    pip install --default-timeout=1000 --no-cache-dir "paddlepaddle<2.6.0" -f https://www.paddlepaddle.org.cn/whl/linux/mkl/avx/stable.html
-    
+    pip install --default-timeout=1000 --no-cache-dir "${PADDLE_PKG}" -f https://www.paddlepaddle.org.cn/whl/linux/mkl/avx/stable.html
+
     # 拷贝代码
 COPY ./backend /app/backend
 
