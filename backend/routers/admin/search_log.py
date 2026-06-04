@@ -21,7 +21,7 @@ async def get_search_logs(
     db: Session = Depends(get_db)
 ):
     """
-    简述函数核心业务逻辑
+    获取搜索日志列表，支持分页和多维度筛选
 
     Args:
         page (int): 页码，默认值为 1，用于分页查询
@@ -47,7 +47,7 @@ async def get_search_logs(
 @router.get("/search-logs/stats", summary="获取检索统计大盘", response_model=ResponseModel[SearchLogStatsResponse], dependencies=[Depends(get_current_admin)])
 async def get_search_log_stats(db: Session = Depends(get_db)):
     """
-    简述函数核心业务逻辑
+    获取搜索日志统计数据，用于管理员后台大盘展示
 
     Args:
         db (Session): 数据库会话

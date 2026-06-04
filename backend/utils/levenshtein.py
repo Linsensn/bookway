@@ -158,6 +158,6 @@ if __name__ == "__main__":
         result = OCRMatcher.find_best_match(ocr_str, db_candidates, threshold=max_thresh)
         if result:
             matched_title, distance = result
-            print(f"{ocr_str:<15} | {matched_title:<15} | {distance:<8.2f} | ✅ 成功接入")
+            print(f"{ocr_str:<15} | {matched_title:<15} | {distance:<8.2f} | 成功接入")
         else:
-            print(f"{ocr_str:<15} | {'无匹配':<15} | {'-':<8} | ❌ 超出阈值")
+            print(f"{ocr_str:<15} | {'无匹配':<15} | {'-':<8} | 超出阈值")
