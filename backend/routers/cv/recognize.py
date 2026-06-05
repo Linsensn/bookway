@@ -8,7 +8,7 @@ Copyright (C) 2026 书途视界 All Rights Reserved.
 @Desc    : 视觉目标识别与定位主控路由。
 """
 
-import logging
+from loguru import logger
 import time
 import os
 import cv2
@@ -17,7 +17,7 @@ import numpy as np
 from fastapi import APIRouter, UploadFile, File, Header, Form, Depends, Request
 from PIL import Image, ImageDraw, ImageFont
 from sqlalchemy.orm import Session
-
+from config.settings import settings
 from schemas.cv import RecognizeResponseData, BookInfo, SearchLevelEnum
 from schemas.common import ResponseModel
 from utils.response import success
@@ -28,11 +28,7 @@ from utils.levenshtein import OCRMatcher
 # TODO: 后续导入检索服务
 
 router = APIRouter(tags=["视觉算法"])
-logger = logging.getLogger(__name__)
 
-# 如果 .env 中没有配置，默认当作 False (生产环境)
-IS_DEBUG = os.getenv("DEBUG", "False").lower() in ("true", "1", "t", "yes")
-    
 @router.post("/recognize", summary="视觉目标识别与定位", response_model=ResponseModel[RecognizeResponseData])
 async def recognize_book(
     request: Request,
@@ -113,9 +109,9 @@ async def recognize_book(
         
         logger.info(f"[Recognize] 触发置信度截断: 检测到 {total_detected} 本，仅保留 Top-{MAX_BOOKS} 送入 OCR")
     
-    # IS_DEBUG：YOLO 整体标注与目录初始化
+    # YOLO 整体标注与目录初始化
     save_dir = ""
-    if IS_DEBUG:
+    if settings.DEBUG:
         req_timestamp = time.strftime("%Y%m%d_%H%M%S", time.localtime(start_time))
         req_id = f"{req_timestamp}_{int((start_time * 1000) % 1000):03d}"
         save_dir = os.path.join(os.path.dirname(__file__), "booktest", f"req_{req_id}")
@@ -168,7 +164,7 @@ async def recognize_book(
             ocr_conf = float(ocr_res[0][0][1])
 
         # 保存带有文字标注的单张书脊
-        if IS_DEBUG and save_dir:
+        if settings.DEBUG and save_dir:
             try:
                 # 过滤可能导致文件系统报错的非法字符
                 safe_title = re.sub(r'[\\/*?:"<>|]', "_", title_text)

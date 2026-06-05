@@ -7,7 +7,7 @@ services:
         volumes:
             # 将本地代码实时映射入容器，避免每次修改前端代码后需重新构建镜像
             - ./frontend:/usr/share/nginx/html:ro
-            - ./deploy/nginx.conf:/etc/nginx/conf.d/default.conf:ro
+            - ./deploy/nginx.dev.cpu.sse.conf:/etc/nginx/conf.d/default.conf:ro
         networks:
             - bookway-net
         depends_on:
@@ -16,7 +16,7 @@ services:
     backend:
         build:
             context: .
-            dockerfile: ./deploy/Dockerfile.dev  # 指向专用的开发镜像
+            dockerfile: ./deploy/Dockerfile.dev.cpu  # 指向专用的开发镜像
             # args:
             #     # 仅在本地开发构建时，将 PADDLE_PKG 覆盖为 GPU 版本
             #     PADDLE_PKG: "paddlepaddle-gpu==2.6.0"
@@ -31,7 +31,7 @@ services:
             - MODEL_PATH=/app/algorithm/weights
             - PYTHONUNBUFFERED=1
         env_file:
-            - .env
+            - .env.dev
         volumes:
             # 双向挂载：将本地 Python 源码与权重文件直接挂载入容器
             - ./backend:/app

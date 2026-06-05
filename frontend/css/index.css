@@ -1,0 +1,280 @@
+/*
+ * Copyright (C) 2026 书途视界 All Rights Reserved.
+ *
+ * @Project : 书途 (BookWay)
+ * @File    : frontend\css\index.css
+ * @Author  : 刘欣然
+ * @Date    : 2026-04-21 19:50:58
+ * @Desc    : 书途前端主样式表，采用移动端优先设计，兼顾平板与 PC 大屏适配
+ *            设计风格简约现代，使用 CSS 变量统一管理主题色，并通过 Flexbox 和 Grid 实现响应式布局
+ */
+
+ /* 
+  * @Section : 背景与全局样式
+  * @Desc    : 定义全局颜色变量和基础样式
+  */
+ 
+:root {
+    --primary-color: #2b2b2b;
+    --accent-color: #0d6efd;
+    --ar-color: #ff3366;
+    --success-color: #198754;
+    --bg-color: #ffffff;
+    --border-color: #e5e5e5;
+    --text-main: #1a1a1a;
+    --text-muted: #888888;
+}
+
+* {
+    box-sizing: border-box;
+    margin: 0;
+    padding: 0;
+}
+
+body {
+    font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, "Helvetica Neue", Arial, sans-serif;
+    background-color: var(--bg-color);
+    color: var(--text-main);
+    display: flex;
+    flex-direction: column;
+    min-height: 100vh;
+    line-height: 1.6;
+}
+
+/* 
+ * @Section : 顶部导航
+ * @Desc    : 简约的 Flexbox 布局，品牌区左对齐，整体有足够的内边距，底部有细线分割与内容区区分开来
+ */
+
+.navbar {
+    display: flex;
+    align-items: center;
+    padding: 20px 5vw;
+    border-bottom: 1px solid var(--border-color);
+}
+
+.nav-brand {
+    display: flex;
+    align-items: center;
+    gap: 10px;
+    font-weight: 600;
+    font-size: 1.2rem;
+    color: var(--primary-color);
+    text-decoration: none;
+}
+
+.nav-icon {
+    width: 28px;
+    height: 28px;
+}
+
+/* 
+ * @Section : 内容区 (移动端优先)
+ * @Desc    : 内容区采用 Flexbox 布局，默认单列垂直排列，内边距使用 vw 单位保证在不同屏幕上都有良好表现。核心展示区（hero-section）包含文字和图片，图片使用 mask-image 实现底部渐变效果，增强视觉层次感。动作卡片区使用 CSS Grid 实现响应式布局，移动端单列，平板与 PC 端三列并排。
+ */
+
+.main-container {
+    flex: 1;
+    display: flex;
+    flex-direction: column;
+    padding: 5vw;
+    max-width: 1200px;
+    margin: 0 auto;
+    width: 100%;
+}
+
+/* 核心展示区：文字 + 插图 */
+.hero-section {
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    text-align: center;
+    margin-bottom: 40px;
+    margin-top: 20px;
+}
+
+.hero-text h1 {
+    /* 使用 clamp 实现流体排版，最小 28px，最大 48px */
+    font-size: clamp(28px, 6vw, 48px);
+    font-weight: 800;
+    letter-spacing: 1px;
+    margin-bottom: 15px;
+    line-height: 1.2;
+}
+
+.hero-text p {
+    font-size: clamp(14px, 3.5vw, 18px);
+    color: var(--text-muted);
+    margin-bottom: 30px;
+}
+
+/* 图片外层容器，突破内边距，横向铺满手机 */
+.hero-image-wrapper {
+    width: calc(100% + 10vw);
+    /* 加上左右被扣除的 5vw padding */
+    margin: 0 -5vw;
+    /* 负边距，强行拉伸到屏幕最边缘 */
+    max-width: none;
+    border: none;
+    padding: 0;
+    display: flex;
+    justify-content: center;
+    align-items: center;
+
+    /* 使用 mask-image 让底部产生透明渐变，完美融入白色背景 */
+    -webkit-mask-image: linear-gradient(to bottom, black 50%, transparent 100%);
+    mask-image: linear-gradient(to bottom, black 50%, transparent 100%);
+}
+
+.hero-image {
+    width: 100%;
+    height: auto;
+    max-height: 45vh;
+    /* 限制最大高度，防止图片过高把底部按钮挤没 */
+    object-fit: cover;
+    /* cover 模式能保证图片铺满且不变形 */
+    object-position: top;
+    /* 焦点靠上对齐 */
+}
+
+/* 
+ * @Section : 动作卡片区 (线条极简风)
+ * @Desc    : 每个动作卡片使用纯线条边框，背景透明，悬浮时边框颜色加深并有轻微上移动画。不同类型的卡片（AR 导航、数据控制台、健康检测）在悬浮时有不同的边框颜色，增强视觉区分度。移动端单列布局，平板与 PC 端三列并排，使用 gap 保持适当间距。
+ */
+
+.action-grid {
+    display: grid;
+    grid-template-columns: 1fr;
+    /* 移动端单列 */
+    gap: 15px;
+    width: 100%;
+}
+
+.action-card {
+    background: transparent;
+    border: 1px solid var(--border-color);
+    border-radius: 8px;
+    padding: 20px;
+    text-align: left;
+    cursor: pointer;
+    transition: all 0.3s ease;
+    display: flex;
+    flex-direction: column;
+    gap: 8px;
+}
+
+.action-card:hover {
+    border-color: var(--primary-color);
+    transform: translateY(-2px);
+}
+
+.action-card.ar:hover {
+    border-color: var(--ar-color);
+}
+
+.action-card.admin:hover {
+    border-color: var(--accent-color);
+}
+
+.action-card.health:hover {
+    border-color: var(--success-color);
+}
+
+.card-title {
+    font-size: 1.1rem;
+    font-weight: 600;
+}
+
+.card-desc {
+    font-size: 0.85rem;
+    color: var(--text-muted);
+}
+
+/* 测试结果框 */
+#result-box {
+    margin-top: 20px;
+    padding: 15px;
+    border: 1px solid var(--border-color);
+    border-radius: 4px;
+    font-family: monospace;
+    font-size: 0.9rem;
+    display: none;
+    background-color: #fafafa;
+    word-break: break-all;
+}
+
+/* 
+ * @Section : 底部备案区
+ * @Desc    : 底部区域设计简洁，使用 Flexbox 居中对齐文本和链接。版权信息字体较小，颜色使用 muted 色调。备案链接在移动端和大屏上都保持良好可见性，并且在悬浮时颜色加深，增强交互反馈。
+ */
+
+.footer {
+    border-top: 1px solid var(--border-color);
+    padding: 30px 5vw;
+    text-align: center;
+    font-size: 0.85rem;
+    color: var(--text-muted);
+}
+
+.footer-links {
+    margin-top: 10px;
+    display: flex;
+    justify-content: center;
+    align-items: center;
+    flex-wrap: wrap;
+    gap: 15px;
+}
+
+.footer a {
+    color: var(--text-muted);
+    text-decoration: none;
+    transition: color 0.2s;
+    display: inline-flex;
+    align-items: center;
+    gap: 4px;
+}
+
+.footer a:hover {
+    color: var(--primary-color);
+}
+
+/* 
+ * @Section : 平板与 PC 大屏适配 (min-width: 768px)
+ * @Desc    : 在平板与 PC 大屏上，核心展示区（hero-section）改为左右两列布局，文字左对齐，图片右对齐，并且图片增加底部渐变效果以增强视觉层次感。动作卡片区改为三列并排布局，使用 gap 保持适当间距。整体增加顶部和底部的 margin，使内容在大屏上有更好的呼吸感。
+ */
+
+@media (min-width: 768px) {
+    .hero-section {
+        flex-direction: row;
+        text-align: left;
+        justify-content: space-between;
+        margin-top: 40px;
+        margin-bottom: 60px;
+    }
+
+    .hero-text {
+        flex: 1;
+        padding-right: 40px;
+    }
+
+    .hero-image-wrapper {
+        flex: 1;
+        max-width: 50%;
+        width: 100%;
+        margin: 0;
+
+        -webkit-mask-image: linear-gradient(to bottom, black 70%, transparent 100%);
+        mask-image: linear-gradient(to bottom, black 70%, transparent 100%);
+    }
+
+    .hero-image {
+        border-radius: 16px;
+        /* PC 端给图片加一点圆角更好看 */
+    }
+
+    .action-grid {
+        grid-template-columns: repeat(3, 1fr);
+        /* 大屏三列并排 */
+        gap: 20px;
+    }
+}

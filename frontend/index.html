@@ -1,66 +1,134 @@
-<!DOCTYPE html>
-<html lang="zh-CN">
 <!--
 Copyright (C) 2026 书途视界 All Rights Reserved.
 
 @Project : 书途 (BookWay)
 @File    : frontend\index.html
 @Author  : 刘欣然
-@Date    : 2026-03-22 02:02:04
-@Desc    : 前端系统入口，用于验证后端 API 连通性及基础环境探活
+@Date    : 2026-04-21 19:56:41
+@Desc    : 主页 HTML 结构
 -->
 
+<!DOCTYPE html>
+<html lang="zh-CN">
+
 <head>
+    <!--
+    @Section : 页面头部配置
+    @Usage   : 设置页面元信息、标题、图标和引入样式表
+    @Notes   : - 页面标题为“书途 (BookWay) - 智能图书识别系统”，突出品牌和核心功能
+               - 引入 favicon.ico 作为网站图标，增强品牌识别度
+               - 引入 index.css 样式表，负责整个页面的视觉设计和布局
+    -->
+    
     <meta charset="UTF-8">
-    <title>书途 (BookWay)</title>
+    <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover">
+    <title>书途 (BookWay) - 智能图书识别系统</title>
+
+    <link rel="icon" href="./favicon.ico" type="image/x-icon">
+    <link rel="shortcut icon" href="./favicon.ico" type="image/x-icon">
+
+    <link rel="stylesheet" href="./css/index.css">
 </head>
 
 <body>
     <!--
-    @Section : 基础连通性测试区域
-    @Usage   : 提供 UI 交互按钮及响应结果展示容器
-    @Notes   : 对应后端 /api/v1/health 接口
+    @Section : 导航栏
+    @Usage   : 提供页面导航功能
+    @Notes   : - 包含品牌 Logo 和名称
+               - 在不同屏幕尺寸下自适应布局
     -->
     
-    <button id="btn-health">测试系统连接</button>
-    <div id="result-box"></div>
+    <nav class="navbar">
+        <a href="#" class="nav-brand">
+            <img src="./favicon.ico" alt="Logo" class="nav-icon" onerror="this.style.display='none'">
+            书途 BookWay
+        </a>
+    </nav>
 
-    <!-- ====================== 加这一个按钮 ====================== -->
-    <button onclick="goToAR()" style="margin-left:10px;">进入 AR 箭头 演示</button>
+    <main class="main-container">
 
-    <!-- ====================== 跳转到后端管理员按钮 ====================== -->
-    <button onclick="goToAdmin()" style="margin-left:10px;">后端管理员界面</button>
+        <section class="hero-section">
+            <div class="hero-text">
+                <h1>连接物理与数字<br>的阅读视界</h1>
+                <p>基于 AI 视觉识别与 WebAR 技术的图书馆智能导航与检索平台。</p>
+            </div>
+
+            <div class="hero-image-wrapper">
+                <img src="./assets/书脊.jpg" alt="BookWay AR 展示" class="hero-image"
+                    onerror="this.style.display='none'; this.parentElement.innerHTML='[ 图片插画预留位 ]'">
+            </div>
+        </section>
+
+        <section class="action-grid">
+
+            <button class="action-card ar" onclick="goToAR()">
+                <div class="card-title">AR 沉浸导航</div>
+                <div class="card-desc">调用摄像头，实时识别书脊并渲染 AR 导航路径 (建议手机端)</div>
+            </button>
+
+            <button class="action-card admin" onclick="goToAdmin()">
+                <div class="card-title">数据控制台</div>
+                <div class="card-desc">查看检索日志、大模型推荐分析与服务器健康大屏 (建议 PC 端)</div>
+            </button>
+
+            <button class="action-card health" id="btn-health">
+                <div class="card-title">API 连通测试</div>
+                <div class="card-desc">检测后端服务状态与数据库连接情况</div>
+            </button>
+
+        </section>
+
+        <div id="result-box"></div>
+
+    </main>
+
+    <footer class="footer">
+        <p>Copyright &copy; 2026 书途视界 BookWay Studio. All Rights Reserved.</p>
+        <div class="footer-links">
+            <a href="https://beian.miit.gov.cn/" target="_blank">
+                豫ICP备2025154409号-2
+            </a>
+
+        </div>
+    </footer>
 
     <script type="module">
         import { request } from './js/request.js';
         import { getDeviceId } from './js/utils/device.js';
 
-        // App 启动时立即执行，如果没有则自动生成并存入 localStorage
+        // 初始化设备 ID
         const deviceId = getDeviceId();
         console.log("设备已初始化，Device ID ->", deviceId);
 
+        const resultBox = document.getElementById('result-box');
 
         document.getElementById('btn-health').addEventListener('click', async () => {
-            alert("点到了")
+            // UI 反馈
+            resultBox.style.display = 'block';
+            resultBox.innerText = '>[SYS] 发送探活请求至网关...';
+            resultBox.style.borderColor = 'var(--border-color)';
+            resultBox.style.color = 'var(--text-muted)';
+
             try {
                 const data = await request.get('/health');
-
-                document.getElementById('result-box').innerText =
-                    `连接成功！系统版本: ${data.version}`;
-
+                resultBox.style.borderColor = 'var(--success-color)';
+                resultBox.style.color = 'var(--success-color)';
+                resultBox.innerText = `>[OK] 连通成功 | Core: ${data.version || 'v1.0.0'}\n>[DATA] ${JSON.stringify(data)}`;
             } catch (error) {
-                console.log("请求被拦截了，原因：", error);
+                console.error("请求异常：", error);
+                resultBox.style.borderColor = 'var(--ar-color)';
+                resultBox.style.color = 'var(--ar-color)';
+                resultBox.innerText = `>[ERR] 连通失败 | ${error.message || '网络或接口异常'}`;
             }
         });
     </script>
 
-    <!-- ====================== 跳转 AR 页面的脚本 ====================== -->
     <script>
         function goToAR() {
             window.location.href = "./ar/index.html";
         }
 
-        // ====================== 跳转到后端管理员界面 ======================
+        // 跳转到后端管理员界面
         function goToAdmin() {
             window.location.href = "./pages/admin.html";
         }
