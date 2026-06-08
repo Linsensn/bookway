@@ -12,6 +12,7 @@ import time
 import cv2
 import numpy as np
 import onnxruntime as ort
+from loguru import logger
 
 class VisionEngine:
     def __init__(self, session: ort.InferenceSession):
@@ -133,7 +134,12 @@ class VisionEngine:
                 bl = [cx_orig - w_orig/2, cy_orig + h_orig_box/2]
 
                 pts_source = np.float32([tl, tr, bl, br])
-                dst_w, dst_h = 200, 800
+                
+                # 动态计算当前检测框在原图上的实际像素尺寸，保留最真实的比例和清晰度
+                # 使用 max(1, ...) 防止出现 0 导致后续矩阵运算报错
+                dst_w = int(max(1, round(w_orig)))
+                dst_h = int(max(1, round(h_orig_box)))
+                
                 pts_dst = np.float32([[0, 0], [dst_w, 0], [0, dst_h], [dst_w, dst_h]])
                 
                 matrix = cv2.getPerspectiveTransform(pts_source, pts_dst)
@@ -149,13 +155,15 @@ class VisionEngine:
         通过 IoM (包含率) 过滤掉被大框嵌套的小框。
         
         Args:
-            param1 (type): 参数描述及业务约束
+            ar_raw_list (list): 归一化坐标字典列表
+            spine_tensors (list): 裁剪后的书脊图像张量列表
+            iom_thresh (float): IoM 阈值，默认 0.8
         
         Returns:
-            type: 返回数据结构或业务含义
+            tuple: (过滤后的 ar_raw_list, 过滤后的 spine_tensors)
         
         Raises:
-            CustomAPIException: 当触发特定状态码(如 30001)时抛出
+            ValueError: 如果 ar_raw_list 和 spine_tensors 的长度不一致，或 iom_thresh 不在 (0, 1) 范围内，将抛出值错误。
         """
         
         keep_indices = []
@@ -190,8 +198,7 @@ class VisionEngine:
                 ih = max(0, iy2 - iy1)
                 inter_area = iw * ih
                 
-                # 核心逻辑：如果相交面积占框 i 总面积的比例 > 设定阈值，且框 j 比框 i 大
-                # 说明框 i 被框 j 包含了
+                # 如果相交面积占框 i 总面积的比例 > 设定阈值，且框 j 比框 i 大，说明框 i 被框 j 包含了
                 if inter_area / box_i[4] > iom_thresh and box_j[4] > box_i[4]:
                     is_contained = True
                     break
@@ -204,3 +211,44 @@ class VisionEngine:
         filtered_tensors = [spine_tensors[i] for i in keep_indices]
         
         return filtered_ar, filtered_tensors
+    
+    @staticmethod
+    def sort_and_truncate_by_center(ar_raw_list, spine_tensors, max_books=50):
+        """
+        1.5 核 CPU 保护机制，基于“视锥中心扩散”的截断与排序。
+        计算每个书脊到画面正中心的距离，优先保留中心区域的目标，防止 CPU 过载。
+        
+        Args:
+            ar_raw_list (list): 归一化坐标字典列表
+            spine_tensors (list): 裁剪后的书脊图像张量列表
+            max_books (int): 最大保留数量，默认 50
+            
+        Returns:
+            tuple: (排序截断后的 ar_raw_list, 排序截断后的 spine_tensors)
+        """
+        total_detected = len(ar_raw_list)
+        
+        if total_detected == 0:
+            return ar_raw_list, spine_tensors
+            
+        # 计算每个书脊中心点到画面正中心 (0.5, 0.5) 的欧氏距离平方
+        def calc_center_dist(ar):
+            dx = ar["normalized_x"] - 0.5
+            dy = ar["normalized_y"] - 0.5
+            return dx**2 + dy**2
+
+        # 将数据打包并按距离升序排列 (越靠近中心，距离越小，越靠前)
+        combined = sorted(
+            zip(ar_raw_list, spine_tensors), 
+            key=lambda item: calc_center_dist(item[0])
+        )
+        
+        # 如果数量超标，直接切掉最边缘的那些书
+        if total_detected > max_books:
+            logger.info(f"[VisionEngine] 触发 CPU 保护阈值: 检测到 {total_detected} 本，仅保留中心区域的 Top-{max_books}")
+            combined = combined[:max_books]
+            
+        # 重新解包
+        ar_raw_list_tuple, spine_tensors_tuple = zip(*combined)
+        
+        return list(ar_raw_list_tuple), list(spine_tensors_tuple)

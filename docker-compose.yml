@@ -21,6 +21,7 @@ services:
             - REDIS_HOST=redis
             - MYSQL_HOST=mysql-server
             - MODEL_PATH=/app/algorithm/weights
+            - USE_GPU=false
         env_file:
             - .env.prod
         volumes:
