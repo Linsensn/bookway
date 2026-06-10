@@ -31,6 +31,7 @@ const targetWidget = document.getElementById('targetWidget');
 const targetTitleEl = document.getElementById('targetTitle');
 const targetStateEl = document.getElementById('targetState');
 const quickResults = document.getElementById('quickResults');
+const arGuide = document.getElementById('arGuide');
 const arErrorModal = document.getElementById('arErrorModal');
 const arErrorTitle = document.getElementById('arErrorTitle');
 const arErrorMessage = document.getElementById('arErrorMessage');
@@ -79,7 +80,7 @@ function getCompletedBooks() {
 
 function updateTargetWidget(stateText) {
     targetTitleEl.textContent = targetTitle || '未设置';
-    targetStateEl.textContent = stateText || (targetTitle ? '寻找中' : '点击搜索');
+    targetStateEl.textContent = stateText || (targetTitle ? '寻找中' : '待搜索');
     targetWidget.classList.toggle('has-target', Boolean(targetTitle));
     document.getElementById('profileTargetTitle').textContent = targetTitle || '未设置';
 }
@@ -188,10 +189,11 @@ function stopDetection() {
     clearAllBookBoxes();
     stopCamera();
     statusDiv.textContent = '输入书名';
-    debugDiv.textContent = '点击搜索';
+    debugDiv.textContent = '待搜索';
 }
 
 function openSearchSheet() {
+    closeGuide();
     searchSheet.classList.add('is-open');
     renderQuickResults();
     window.setTimeout(() => searchInput?.focus(), 50);
@@ -225,8 +227,16 @@ function clearTarget() {
     searchInput.value = '';
     setSearchTarget('');
     latestBooks = [];
-    updateTargetWidget('点击搜索');
+    updateTargetWidget('待搜索');
     stopDetection();
+}
+
+function closeGuide() {
+    arGuide?.classList.remove('is-open');
+}
+
+function showGuideIfNeeded() {
+    arGuide?.classList.add('is-open');
 }
 
 function bindTestButtons() {
@@ -373,13 +383,19 @@ function bindNavigation() {
     document.getElementById('backHomeBtn')?.addEventListener('click', () => {
         window.location.href = '/';
     });
+    document.getElementById('arHomeBtn')?.addEventListener('click', () => {
+        window.location.href = '/';
+    });
 }
 
 function bindSearch() {
     document.getElementById('openSearchBtn')?.addEventListener('click', openSearchSheet);
-    targetWidget?.addEventListener('click', openSearchSheet);
     document.getElementById('closeSearchBtn')?.addEventListener('click', closeSearchSheet);
     document.getElementById('startSearchBtn')?.addEventListener('click', applySearchTarget);
+    document.getElementById('arGuideStart')?.addEventListener('click', openSearchSheet);
+    arGuide?.addEventListener('click', event => {
+        if (event.target === arGuide) closeGuide();
+    });
     searchInput?.addEventListener('input', renderQuickResults);
     searchInput?.addEventListener('keydown', event => {
         if (event.key === 'Enter') applySearchTarget();
@@ -427,7 +443,7 @@ function bindRecognitionEvents() {
             } else if (targetTitle && detail.type !== 'empty') {
                 updateTargetWidget('寻找中');
             } else if (detail.type === 'empty') {
-                updateTargetWidget(targetTitle ? '未发现书脊' : '点击搜索');
+                updateTargetWidget(targetTitle ? '未发现书脊' : '待搜索');
             }
 
             updateProfile();
@@ -460,6 +476,7 @@ function init() {
     updateTargetWidget();
     renderHistory();
     updateProfile();
+    showGuideIfNeeded();
 }
 
 window.addEventListener('beforeunload', () => {

@@ -38,21 +38,19 @@ Copyright (C) 2026 书途视界 All Rights Reserved.
                 <span class="status-badge">WS</span>
             </div>
 
-            <button class="target-widget" id="targetWidget" type="button">
+            <div class="target-widget" id="targetWidget">
                 <span>目标</span>
                 <strong id="targetTitle">未设置</strong>
-                <em id="targetState">点击搜索</em>
-            </button>
-
-            <div class="control-bar">
-                <div class="debug-text" id="debug">点击搜索</div>
+                <em id="targetState">待搜索</em>
             </div>
+            <div class="debug-text" id="debug">待搜索</div>
         </div>
 
         <div class="ar-actions">
             <button class="floating-search-btn" id="openSearchBtn" type="button">搜索</button>
             <button id="saveBtn" class="save" type="button">保存</button>
             <button id="clearBtn" class="clear" type="button">清除</button>
+            <button id="arHomeBtn" class="home" type="button">首页</button>
         </div>
 
         <div class="landscape-hint" id="landscapeHint">
@@ -98,8 +96,8 @@ Copyright (C) 2026 书途视界 All Rights Reserved.
 </main>
 
 <nav class="bottom-tabs" aria-label="主导航">
-    <button class="tab-btn is-active" data-tab="detect" type="button">搜索检测</button>
-    <button class="tab-btn" data-tab="history" type="button">记录</button>
+    <button class="tab-btn is-active" data-tab="detect" type="button"><span>搜索</span><span>检测</span></button>
+    <button class="tab-btn" data-tab="history" type="button"><span>保存</span><span>记录</span></button>
     <button class="tab-btn" data-tab="profile" type="button">我的</button>
 </nav>
 
@@ -114,6 +112,21 @@ Copyright (C) 2026 书途视界 All Rights Reserved.
             <button id="startSearchBtn" type="button">开始</button>
         </div>
         <div class="quick-results" id="quickResults"></div>
+    </div>
+</div>
+
+<div class="ar-guide" id="arGuide">
+    <div class="ar-guide__panel">
+        <h2>使用说明</h2>
+        <ul>
+            <li>请先点击“搜索”，输入要寻找的书名。</li>
+            <li>提交书名后才会打开摄像头，并开始实时识别书架。</li>
+            <li>请横屏拍摄，让一个书架尽量完整进入画面。</li>
+            <li>绿色框表示识别到的书，黄色框表示匹配到搜索目标。</li>
+            <li>点击“保存”会保存当前画面截图和本次识别结果，并跳转到记录页。</li>
+            <li>记录页只展示你手动保存的内容。</li>
+        </ul>
+        <button id="arGuideStart" type="button">开始搜索</button>
     </div>
 </div>
 
