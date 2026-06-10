@@ -20,6 +20,7 @@ from schemas.common import ResponseModel
 from config.logger_config import logger
 from config.state import MODEL_STATUS
 from utils.deps import get_db
+from config.settings import settings
 
 # 声明一个路由实例
 router = APIRouter(tags=["基础设施"])
@@ -38,12 +39,16 @@ async def health_check(response: Response, db: Session = Depends(get_db)):
     Returns:
         dict: 包含整体可用性(status)、时间戳(timestamp)及各子组件状态(components)的数据字典。
     """
-    # 检查模型状态
-    models_ready = all(MODEL_STATUS.values())
+
+    required_models = ["yolo", "ocr"]
+    if settings.LLM_ENABLED:
+        required_models.append("llm")
+
+    not_ready = [m for m in required_models if not MODEL_STATUS.get(m, False)]
+    models_ready = len(not_ready) == 0
+
     if not models_ready:
-        # 记录具体是哪个模型还没准备好
-        not_ready = [k for k, v in MODEL_STATUS.items() if not v]
-        logger.warning(f"系统健康检查未通过：模型 {not_ready} 仍在初始化中")
+        logger.warning(f"系统健康检查未通过：必选模型 {not_ready} 仍在初始化中或加载失败")
     
     # 检查数据库连通性
     db_status = "down"
