@@ -5,24 +5,42 @@
  * @File    : frontend\ar\ar.js
  * @Author  : 孔令哲
  * @Date    : 2026-05-10 15:15:16
- * @Desc    : AR页面主逻辑入口
+ * @Desc    : AR 页面主逻辑入口
  */
 
-import { initArrow, updateArrow, clearAllBookBoxes } from './utils/arrow.js'
-import { startApiPolling, stopApiPolling } from './utils/api.js'
+import { initArrow, clearAllBookBoxes } from './utils/arrow.js'
+import {
+    startApiPolling,
+    stopApiPolling,
+    getLatestBooks,
+    getRecognitionHistory,
+    clearRecognitionHistory,
+    saveRecognitionSnapshot
+} from './utils/api.js'
+import { getDeviceId } from './utils/camera.js'
+import { setSearchTarget } from './utils/book.js'
 
 const video = document.getElementById('camera-video');
 const statusDiv = document.getElementById('status');
 const debugDiv = document.getElementById('debug');
 const landscapeHint = document.getElementById('landscapeHint');
+const connectionState = document.getElementById('connectionState');
+const searchSheet = document.getElementById('searchSheet');
+const searchInput = document.getElementById('searchInput');
+const targetWidget = document.getElementById('targetWidget');
+const targetTitleEl = document.getElementById('targetTitle');
+const targetStateEl = document.getElementById('targetState');
+const quickResults = document.getElementById('quickResults');
 const arErrorModal = document.getElementById('arErrorModal');
 const arErrorTitle = document.getElementById('arErrorTitle');
 const arErrorMessage = document.getElementById('arErrorMessage');
 const arErrorDetail = document.getElementById('arErrorDetail');
 
 let currentStream = null;
-let pollingActive = false;
+let detectActive = false;
 let pendingStatusTimer = null;
+let latestBooks = [];
+let targetTitle = '';
 
 function hideArError() {
     arErrorModal?.classList.remove('is-open');
@@ -36,41 +54,63 @@ function showArError(title, message, detail) {
     arErrorModal.classList.add('is-open');
 }
 
-async function lockPortrait() {
+function escapeHtml(value) {
+    return String(value ?? '')
+        .replace(/&/g, '&amp;')
+        .replace(/</g, '&lt;')
+        .replace(/>/g, '&gt;')
+        .replace(/"/g, '&quot;')
+        .replace(/'/g, '&#39;');
+}
+
+function normalizeText(value) {
+    return String(value || '').trim().toLowerCase().replace(/\s+/g, '');
+}
+
+function isSearchingBook(book) {
+    const target = normalizeText(targetTitle);
+    if (!target) return false;
+    return normalizeText(`${book?.title || ''}${book?.author || ''}`).includes(target);
+}
+
+function getCompletedBooks() {
+    return latestBooks.filter(book => book.title && book.title !== '识别中');
+}
+
+function updateTargetWidget(stateText) {
+    targetTitleEl.textContent = targetTitle || '未设置';
+    targetStateEl.textContent = stateText || (targetTitle ? '寻找中' : '点击搜索');
+    targetWidget.classList.toggle('has-target', Boolean(targetTitle));
+    document.getElementById('profileTargetTitle').textContent = targetTitle || '未设置';
+}
+
+async function lockLandscape() {
     try {
         if (screen.orientation && screen.orientation.lock) {
-            await screen.orientation.lock("landscape");
-            console.log("横屏锁定成功");
+            await screen.orientation.lock('landscape');
         }
-    } catch (e) {
-        console.log("不支持锁屏，将使用提示模式");
+    } catch {
+        // Browser support is optional.
     }
 }
 
 function checkOrientation() {
+    if (!landscapeHint) return;
     const isPortrait = window.innerHeight > window.innerWidth;
-    landscapeHint.style.display = isPortrait ? "flex" : "none";
+    landscapeHint.style.display = detectActive && isPortrait ? 'flex' : 'none';
 }
 
-// 恢复真实状态
 function restoreStatus() {
     if (pendingStatusTimer) {
         clearTimeout(pendingStatusTimer);
         pendingStatusTimer = null;
     }
-    if (pollingActive) {
-        statusDiv.innerHTML = '识别中';
-    } else {
-        statusDiv.innerHTML = '就绪';
-    }
+    statusDiv.textContent = detectActive ? '检测中' : '输入书名';
 }
 
-// 临时显示状态，指定时间后恢复真实状态
-function setTemporaryStatus(text, duration = 1500) {
-    if (pendingStatusTimer) {
-        clearTimeout(pendingStatusTimer);
-    }
-    statusDiv.innerHTML = text;
+function setTemporaryStatus(text, duration = 1200) {
+    if (pendingStatusTimer) clearTimeout(pendingStatusTimer);
+    statusDiv.textContent = text;
     pendingStatusTimer = setTimeout(() => restoreStatus(), duration);
 }
 
@@ -80,16 +120,15 @@ async function startCamera() {
             currentStream.getTracks().forEach(track => track.stop());
         }
 
-        const constraints = {
+        const stream = await navigator.mediaDevices.getUserMedia({
             video: {
                 facingMode: { ideal: 'environment' },
                 width: { ideal: 1920 },
                 height: { ideal: 1080 },
                 aspectRatio: { ideal: 16 / 9 }
             }
-        };
+        });
 
-        const stream = await navigator.mediaDevices.getUserMedia(constraints);
         currentStream = stream;
         video.srcObject = stream;
 
@@ -100,84 +139,332 @@ async function startCamera() {
             };
         });
 
-        statusDiv.innerHTML = '就绪';
-        debugDiv.innerHTML = '识别中';
+        statusDiv.textContent = '检测中';
+        debugDiv.textContent = '摄像头已启动';
         return true;
     } catch (error) {
-        console.error('摄像头启动失败:', error);
-        statusDiv.innerHTML = '无权限';
-        debugDiv.innerHTML = '请允许摄像头权限';
-        showArError('摄像头启动失败', '无法打开摄像头，请允许浏览器摄像头权限。', error.message || '请检查系统权限或刷新页面后重试。');
+        statusDiv.textContent = '无权限';
+        debugDiv.textContent = '请允许摄像头权限';
+        showArError(
+            '摄像头启动失败',
+            '无法打开摄像头，请允许浏览器摄像头权限。',
+            error.message || '请检查系统权限或刷新页面后重试。'
+        );
+        detectActive = false;
         return false;
     }
 }
 
-function bindTestButtons() {
-    document.getElementById('centerBtn').onclick = () => {
-        const x = window.innerWidth / 2;
-        const y = window.innerHeight / 2;
-        updateArrow(x, y);
-        debugDiv.innerHTML = `中心 ${Math.round(x)},${Math.round(y)}`;
-        setTemporaryStatus('中心');
-    };
-
-    document.getElementById('randomBtn').onclick = () => {
-        const x = Math.random() * window.innerWidth;
-        const y = Math.random() * window.innerHeight;
-        updateArrow(x, y);
-        debugDiv.innerHTML = `随机 ${Math.round(x)},${Math.round(y)}`;
-        setTemporaryStatus('随机');
-    };
-
-    document.getElementById('clearBtn').onclick = () => {
-        clearAllBookBoxes();
-        debugDiv.innerHTML = '已清除';
-        setTemporaryStatus('清除');
-    };
-
-    document.getElementById('manualBtn').onclick = () => {
-        const x = parseFloat(document.getElementById('manualX').value);
-        const y = parseFloat(document.getElementById('manualY').value);
-        if (!isNaN(x) && !isNaN(y)) {
-            updateArrow(x, y);
-            debugDiv.innerHTML = `手动 ${x},${y}`;
-            setTemporaryStatus('手动');
-        }
-    };
+function stopCamera() {
+    if (currentStream) {
+        currentStream.getTracks().forEach(track => track.stop());
+        currentStream = null;
+    }
+    video.srcObject = null;
 }
 
-async function init() {
-    await lockPortrait();
+async function startDetection() {
+    if (!targetTitle) {
+        openSearchSheet();
+        return;
+    }
+
+    detectActive = true;
+    await lockLandscape();
     checkOrientation();
-    window.addEventListener('resize', checkOrientation);
-    window.addEventListener('orientationchange', checkOrientation);
+
+    const cameraReady = await startCamera();
+    if (!cameraReady) return;
+
+    initArrow(video);
+    startApiPolling();
+    updateTargetWidget('寻找中');
+}
+
+function stopDetection() {
+    detectActive = false;
+    checkOrientation();
+    stopApiPolling();
+    clearAllBookBoxes();
+    stopCamera();
+    statusDiv.textContent = '输入书名';
+    debugDiv.textContent = '点击搜索';
+}
+
+function openSearchSheet() {
+    searchSheet.classList.add('is-open');
+    renderQuickResults();
+    window.setTimeout(() => searchInput?.focus(), 50);
+}
+
+function closeSearchSheet() {
+    searchSheet.classList.remove('is-open');
+}
+
+async function applySearchTarget() {
+    const nextTarget = searchInput.value.trim();
+    if (!nextTarget) return;
+
+    targetTitle = nextTarget;
+    setSearchTarget(targetTitle);
+    closeSearchSheet();
+    updateTargetWidget('准备识别');
+    debugDiv.textContent = `正在寻找：${targetTitle}`;
+
+    if (detectActive) {
+        stopApiPolling();
+        clearAllBookBoxes(true);
+        startApiPolling();
+    } else {
+        await startDetection();
+    }
+}
+
+function clearTarget() {
+    targetTitle = '';
+    searchInput.value = '';
+    setSearchTarget('');
+    latestBooks = [];
+    updateTargetWidget('点击搜索');
+    stopDetection();
+}
+
+function bindTestButtons() {
+    document.getElementById('clearBtn')?.addEventListener('click', clearTarget);
+    document.getElementById('saveBtn')?.addEventListener('click', saveCurrentRecord);
+}
+
+function formatPercent(value) {
+    return `${Math.round((value || 0) * 100)}%`;
+}
+
+function drawSnapshotBox(ctx, book, canvasWidth, canvasHeight) {
+    const isMatch = isSearchingBook(book);
+    const color = isMatch ? '#ffcc00' : '#21f58b';
+    const x = (book.normalized_x - book.normalized_w / 2) * canvasWidth;
+    const y = (book.normalized_y - book.normalized_h / 2) * canvasHeight;
+    const w = book.normalized_w * canvasWidth;
+    const h = book.normalized_h * canvasHeight;
+    const title = book.title || '识别中';
+    const shortTitle = title.length > 12 ? `${title.slice(0, 10)}..` : title;
+    const label = `${shortTitle} ${formatPercent(book.ocr_confidence)}`;
+
+    ctx.strokeStyle = color;
+    ctx.lineWidth = isMatch ? 5 : 4;
+    ctx.strokeRect(x, y, w, h);
+    ctx.font = '20px sans-serif';
+    const labelWidth = Math.min(ctx.measureText(label).width + 18, canvasWidth - x);
+    ctx.fillStyle = isMatch ? 'rgba(120,82,0,0.86)' : 'rgba(0,0,0,0.72)';
+    ctx.fillRect(x, Math.max(0, y - 28), labelWidth, 28);
+    ctx.fillStyle = color;
+    ctx.fillText(label, x + 8, Math.max(20, y - 8));
+}
+
+function captureCurrentScene() {
+    if (!video.videoWidth || !video.videoHeight) return '';
+
+    const maxLongSide = 960;
+    const scale = Math.min(1, maxLongSide / Math.max(video.videoWidth, video.videoHeight));
+    const canvas = document.createElement('canvas');
+    canvas.width = Math.round(video.videoWidth * scale);
+    canvas.height = Math.round(video.videoHeight * scale);
+
+    const ctx = canvas.getContext('2d');
+    ctx.drawImage(video, 0, 0, canvas.width, canvas.height);
+    latestBooks.forEach(book => drawSnapshotBox(ctx, book, canvas.width, canvas.height));
+
+    return canvas.toDataURL('image/jpeg', 0.72);
+}
+
+async function saveCurrentRecord() {
+    latestBooks = getLatestBooks();
+    const completedBooks = latestBooks.filter(book => book.title && book.title !== '识别中');
+    if (!completedBooks.length) {
+        debugDiv.textContent = '暂无可保存结果';
+        setTemporaryStatus('暂无结果');
+        return;
+    }
+
+    saveRecognitionSnapshot(latestBooks, captureCurrentScene(), targetTitle);
+    debugDiv.textContent = '已保存';
+    setTemporaryStatus('已保存');
+    await switchView('history');
+}
+
+function renderQuickResults() {
+    const historyBooks = getRecognitionHistory().flatMap(item => item.books || []);
+    const source = [...getCompletedBooks(), ...historyBooks];
+    const keyword = normalizeText(searchInput.value);
+    const filtered = keyword
+        ? source.filter(book => normalizeText(`${book.title || ''}${book.author || ''}`).includes(keyword))
+        : source.slice(0, 6);
+
+    if (!filtered.length) {
+        quickResults.innerHTML = '<div class="empty-state compact">暂无可选记录</div>';
+        return;
+    }
+
+    quickResults.innerHTML = filtered.slice(0, 6).map(book => `
+        <button class="quick-result" type="button" data-title="${escapeHtml(book.title || '')}">
+            <strong>${escapeHtml(book.title || '未知书名')}</strong>
+            <span>${escapeHtml(book.author || '待检索')} · OCR ${formatPercent(book.ocr_confidence)}</span>
+        </button>
+    `).join('');
+}
+
+function renderHistory() {
+    const container = document.getElementById('historyList');
+    const history = getRecognitionHistory().filter(item => item.snapshot);
+    if (!container) return;
+
+    if (!history.length) {
+        container.innerHTML = '<div class="empty-state">暂无保存记录</div>';
+        updateProfile();
+        return;
+    }
+
+    container.innerHTML = history.map(item => `
+        <article class="history-card saved-record">
+            ${item.snapshot ? `<img src="${item.snapshot}" alt="保存的识别画面">` : ''}
+            <h3>${escapeHtml(item.target_title || '识别记录')}</h3>
+            <p>${escapeHtml(new Date(item.created_at).toLocaleString())} · ${item.total || 0} 本</p>
+            <div class="history-books">
+                ${(item.books || []).map(book => `<span>${escapeHtml(book.title || '未知书名')}</span>`).join('')}
+            </div>
+        </article>
+    `).join('');
+    updateProfile();
+}
+
+function updateProfile() {
+    document.getElementById('profileDeviceId').textContent = getDeviceId();
+    document.getElementById('profileTargetTitle').textContent = targetTitle || '未设置';
+    document.getElementById('profileHistoryCount').textContent = `${getRecognitionHistory().length} 条`;
+}
+
+async function switchView(name) {
+    const wasDetect = document.getElementById('view-detect')?.classList.contains('is-active');
+    document.body.dataset.arView = name;
+
+    document.querySelectorAll('.app-view').forEach(view => {
+        view.classList.toggle('is-active', view.dataset.view === name);
+    });
+    document.querySelectorAll('.tab-btn').forEach(btn => {
+        btn.classList.toggle('is-active', btn.dataset.tab === name);
+    });
+
+    if (wasDetect && name !== 'detect') {
+        stopDetection();
+    }
+
+    if (name === 'detect') {
+        if (targetTitle && !detectActive) await startDetection();
+    } else if (name === 'history') {
+        renderHistory();
+    } else if (name === 'profile') {
+        updateProfile();
+    }
+}
+
+function bindNavigation() {
+    document.querySelectorAll('.tab-btn').forEach(btn => {
+        btn.addEventListener('click', () => switchView(btn.dataset.tab));
+    });
+    document.getElementById('backHomeBtn')?.addEventListener('click', () => {
+        window.location.href = '/';
+    });
+}
+
+function bindSearch() {
+    document.getElementById('openSearchBtn')?.addEventListener('click', openSearchSheet);
+    targetWidget?.addEventListener('click', openSearchSheet);
+    document.getElementById('closeSearchBtn')?.addEventListener('click', closeSearchSheet);
+    document.getElementById('startSearchBtn')?.addEventListener('click', applySearchTarget);
+    searchInput?.addEventListener('input', renderQuickResults);
+    searchInput?.addEventListener('keydown', event => {
+        if (event.key === 'Enter') applySearchTarget();
+        if (event.key === 'Escape') closeSearchSheet();
+    });
+    quickResults?.addEventListener('click', event => {
+        const item = event.target.closest('.quick-result');
+        if (!item) return;
+        searchInput.value = item.dataset.title || '';
+        applySearchTarget();
+    });
+    searchSheet?.addEventListener('click', event => {
+        if (event.target === searchSheet) closeSearchSheet();
+    });
+}
+
+function bindPanelActions() {
+    document.getElementById('refreshHistoryBtn')?.addEventListener('click', renderHistory);
+    document.getElementById('clearHistoryBtn')?.addEventListener('click', () => {
+        clearRecognitionHistory();
+        renderHistory();
+        renderQuickResults();
+    });
+}
+
+function bindRecognitionEvents() {
+    window.addEventListener('bookway:recognition', event => {
+        const detail = event.detail || {};
+
+        if (detail.type === 'connection') {
+            if (connectionState) {
+                connectionState.textContent = detail.connected ? '已连接' : '未连接';
+            }
+        }
+
+        if (['yolo_done', 'processing', 'end', 'empty'].includes(detail.type)) {
+            latestBooks = detail.books || getLatestBooks();
+            const matches = latestBooks.filter(isSearchingBook);
+
+            if (matches.length) {
+                const best = matches[0];
+                const suffix = matches.length > 1 ? `，共 ${matches.length} 本` : '';
+                updateTargetWidget(`已找到 ${formatPercent(best.ocr_confidence)}${suffix}`);
+                debugDiv.textContent = `找到：${best.title}${suffix}`;
+            } else if (targetTitle && detail.type !== 'empty') {
+                updateTargetWidget('寻找中');
+            } else if (detail.type === 'empty') {
+                updateTargetWidget(targetTitle ? '未发现书脊' : '点击搜索');
+            }
+
+            updateProfile();
+        }
+
+        if (detail.type === 'history') {
+            renderHistory();
+            renderQuickResults();
+        }
+    });
+}
+
+function init() {
+    document.body.dataset.arView = 'detect';
 
     document.getElementById('arErrorClose')?.addEventListener('click', hideArError);
     document.getElementById('arErrorConfirm')?.addEventListener('click', hideArError);
-    arErrorModal?.addEventListener('click', (event) => {
+    arErrorModal?.addEventListener('click', event => {
         if (event.target === arErrorModal) hideArError();
     });
 
-    bindTestButtons();
+    window.addEventListener('resize', checkOrientation);
+    window.addEventListener('orientationchange', checkOrientation);
 
-    const cameraReady = await startCamera();
-    if (cameraReady) {
-        initArrow(video);
-        
-        // 启动轮询并标记状态
-        pollingActive = true;
-        startApiPolling();
-        statusDiv.innerHTML = '识别中';
-    }
+    bindNavigation();
+    bindSearch();
+    bindTestButtons();
+    bindPanelActions();
+    bindRecognitionEvents();
+    updateTargetWidget();
+    renderHistory();
+    updateProfile();
 }
 
 window.addEventListener('beforeunload', () => {
-    pollingActive = false;
-    if (pendingStatusTimer) {
-        clearTimeout(pendingStatusTimer);
-    }
-    stopApiPolling();
-    if (currentStream) currentStream.getTracks().forEach(t => t.stop());
+    stopDetection();
+    if (pendingStatusTimer) clearTimeout(pendingStatusTimer);
 });
 
 init();

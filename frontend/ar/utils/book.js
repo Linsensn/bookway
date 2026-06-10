@@ -12,83 +12,175 @@ import { backendToScreen, getVideoDisplayRect } from './coordinate.js'
 import { updateArrow, hideArrow } from './arrow.js'
 
 let lastBookList = [];
+let searchTarget = '';
 export let trackedBook = null;
 
 export const BOOK_TRACKING = {
-    maxNormalizedJump: 0.18, 
-    centerWeight: 0.55, 
-    confidenceWeight: 0.35, 
-    areaWeight: 0.1
+    maxNormalizedJump: 0.18,
+    centerWeight: 0.55,
+    confidenceWeight: 0.35,
+    areaWeight: 0.1,
+    boxSmoothAlpha: 0.32,
+    maxBoxMatchDistance: 0.16
 };
 
-function getBookArea(book) { 
-    return (book.normalized_w || 0) * (book.normalized_h || 0); 
+export function setSearchTarget(title) {
+    searchTarget = String(title || '').trim().toLowerCase().replace(/\s+/g, '');
+    trackedBook = null;
 }
 
-function getNormalizedDistance(a, b) { 
-    return Math.hypot(a.normalized_x - b.normalized_x, a.normalized_y - b.normalized_y); 
+function normalizeText(value) {
+    return String(value || '').trim().toLowerCase().replace(/\s+/g, '');
+}
+
+function matchesTarget(book) {
+    if (!searchTarget) return false;
+    return normalizeText(`${book.title || ''}${book.author || ''}`).includes(searchTarget);
+}
+
+function getBookArea(book) {
+    return (book.normalized_w || 0) * (book.normalized_h || 0);
+}
+
+function getYoloConfidence(book) {
+    return book?.yolo_confidence ?? book?.confidence ?? 0;
+}
+
+function getOcrConfidence(book) {
+    return book?.ocr_confidence ?? book?.confidence ?? 0;
+}
+
+function getNormalizedDistance(a, b) {
+    return Math.hypot(a.normalized_x - b.normalized_x, a.normalized_y - b.normalized_y);
+}
+
+function smoothValue(previous, next, alpha) {
+    return previous + (next - previous) * alpha;
+}
+
+function smoothBookBox(previous, next) {
+    const alpha = BOOK_TRACKING.boxSmoothAlpha;
+    return {
+        ...next,
+        normalized_x: smoothValue(previous.normalized_x, next.normalized_x, alpha),
+        normalized_y: smoothValue(previous.normalized_y, next.normalized_y, alpha),
+        normalized_w: smoothValue(previous.normalized_w, next.normalized_w, alpha),
+        normalized_h: smoothValue(previous.normalized_h, next.normalized_h, alpha)
+    };
+}
+
+function findNearestPrevious(book, candidates, usedIndexes) {
+    return candidates
+        .map((candidate, index) => ({
+            candidate,
+            index,
+            distance: getNormalizedDistance(book, candidate)
+        }))
+        .filter(item => !usedIndexes.has(item.index) && item.distance <= BOOK_TRACKING.maxBoxMatchDistance)
+        .sort((a, b) => a.distance - b.distance)[0] || null;
+}
+
+function smoothBookList(list) {
+    if (!lastBookList.length) return [...list];
+
+    const usedIndexes = new Set();
+    return list.map(book => {
+        const matched = findNearestPrevious(book, lastBookList, usedIndexes);
+        if (!matched) return book;
+
+        usedIndexes.add(matched.index);
+        return smoothBookBox(matched.candidate, book);
+    });
 }
 
 function scoreInitialBook(book) {
     const centerDistance = Math.hypot(book.normalized_x - 0.5, book.normalized_y - 0.5);
     const centerScore = Math.max(0, 1 - centerDistance / Math.SQRT1_2);
-    const confidence = book.confidence || 0;
+    const confidence = getYoloConfidence(book);
     const areaScore = Math.min(1, getBookArea(book) / 0.2);
-    return centerScore * 0.55 + confidence * 0.35 + areaScore * 0.1;
+    return centerScore * BOOK_TRACKING.centerWeight
+        + confidence * BOOK_TRACKING.confidenceWeight
+        + areaScore * BOOK_TRACKING.areaWeight;
 }
 
 function selectTrackedBook(list) {
     if (!list?.length) return null;
+
+    const matched = list.filter(matchesTarget);
+    if (matched.length) {
+        trackedBook = matched
+            .map(book => ({
+                book,
+                distance: Math.hypot(book.normalized_x - 0.5, book.normalized_y - 0.5)
+            }))
+            .sort((a, b) => a.distance - b.distance)[0].book;
+        return trackedBook;
+    }
+
     if (trackedBook) {
-        const nearest = list.map(b => ({ b, d: getNormalizedDistance(b, trackedBook) })).sort((a, b) => a.d - b.d)[0];
-        if (nearest && nearest.d <= 0.18) { 
-            trackedBook = nearest.b; 
-            return trackedBook; 
+        const nearest = list
+            .map(book => ({ book, distance: getNormalizedDistance(book, trackedBook) }))
+            .sort((a, b) => a.distance - b.distance)[0];
+        if (nearest && nearest.distance <= BOOK_TRACKING.maxNormalizedJump) {
+            trackedBook = nearest.book;
+            return trackedBook;
         }
     }
-    trackedBook = list.map(b => ({ b, s: scoreInitialBook(b) })).sort((a, b) => b.s - a.s)[0]?.b || null;
+
+    trackedBook = list
+        .map(book => ({ book, score: scoreInitialBook(book) }))
+        .sort((a, b) => b.score - a.score)[0]?.book || null;
     return trackedBook;
 }
 
 function drawBookBox(book) {
-    const tl = backendToScreen(book.normalized_x - book.normalized_w/2, book.normalized_y - book.normalized_h/2);
-    const br = backendToScreen(book.normalized_x + book.normalized_w/2, book.normalized_y + book.normalized_h/2);
+    const tl = backendToScreen(book.normalized_x - book.normalized_w / 2, book.normalized_y - book.normalized_h / 2);
+    const br = backendToScreen(book.normalized_x + book.normalized_w / 2, book.normalized_y + book.normalized_h / 2);
     const displayRect = getVideoDisplayRect();
     const left = Math.max(displayRect.left, Math.min(tl.x, displayRect.left + displayRect.width));
     const top = Math.max(displayRect.top, Math.min(tl.y, displayRect.top + displayRect.height));
     const right = Math.max(displayRect.left, Math.min(br.x, displayRect.left + displayRect.width));
     const bottom = Math.max(displayRect.top, Math.min(br.y, displayRect.top + displayRect.height));
+    const isMatch = matchesTarget(book);
+
     const box = document.createElement('div');
-    box.className = 'book-box';
-    box.style.cssText = `position:fixed; left:${left}px; top:${top}px; width:${Math.max(2, right-left)}px; height:${Math.max(2, bottom-top)}px; border:3px solid #0f0; border-radius:4px; z-index:9997; pointer-events:none; box-shadow:0 0 10px rgba(0,255,0,0.3);`;
+    box.className = `book-box${isMatch ? ' is-target' : ''}`;
+    box.style.left = `${left}px`;
+    box.style.top = `${top}px`;
+    box.style.width = `${Math.max(2, right - left)}px`;
+    box.style.height = `${Math.max(2, bottom - top)}px`;
+
     const label = document.createElement('div');
-    label.style.cssText = 'position:absolute; bottom:-22px; left:0; background:rgba(0,0,0,0.7); color:#0f0; padding:2px 6px; border-radius:3px; font-size:10px; white-space:nowrap;';
-    const t = book.title || '?';
-    label.textContent = `${t.length>10?t.slice(0,8)+'..':t} ${Math.round(book.confidence*100)}%`;
+    label.className = 'book-box__label';
+    const title = book.title || '识别中';
+    const shortTitle = title.length > 10 ? `${title.slice(0, 8)}..` : title;
+    label.textContent = `${shortTitle} ${Math.round(getOcrConfidence(book) * 100)}%`;
     box.appendChild(label);
+
     return box;
 }
 
-function clearBookBoxesOnly() { 
-    document.querySelectorAll('.book-box').forEach(b => b.remove()); 
+function clearBookBoxesOnly() {
+    document.querySelectorAll('.book-box').forEach(box => box.remove());
 }
 
 export function drawBookList(list) {
     clearBookBoxesOnly();
-    if (!list?.length) { 
-        clearAllBookBoxes(true); 
-        return; 
+    if (!list?.length) {
+        clearAllBookBoxes(true);
+        return;
     }
-    lastBookList = [...list];
-    list.forEach(b => document.body.appendChild(drawBookBox(b)));
-    const target = selectTrackedBook(list);
-    if (target) { 
-        const p = backendToScreen(target.normalized_x, target.normalized_y); 
+
+    const renderedList = smoothBookList(list);
+    lastBookList = renderedList.map(book => ({ ...book }));
+    renderedList.forEach(book => document.body.appendChild(drawBookBox(book)));
+    const target = selectTrackedBook(renderedList);
+    if (target) {
+        const p = backendToScreen(target.normalized_x, target.normalized_y);
         updateArrow(p.x, p.y);
     }
 }
 
-// 重置书籍锁定
 export function resetTrackedBook() {
     trackedBook = null;
 }

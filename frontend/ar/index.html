@@ -5,7 +5,7 @@ Copyright (C) 2026 书途视界 All Rights Reserved.
 @File    : frontend\ar\index.html
 @Author  : 孔令哲
 @Date    : 2026-04-20 21:26:44
-@Desc    : 增加了前端响应式设计，以及AR图书识别与可视化导航
+@Desc    : 增加了前端响应式设计，以及 AR 图书识别与可视化导航
 -->
 
 <!DOCTYPE html>
@@ -16,35 +16,105 @@ Copyright (C) 2026 书途视界 All Rights Reserved.
     <meta http-equiv="Cache-Control" content="no-cache, no-store, must-revalidate">
     <meta http-equiv="Pragma" content="no-cache">
     <meta http-equiv="Expires" content="0">
-    <title>书途AR - 智能图书识别</title>
+    <title>BookWay AR</title>
     <link rel="stylesheet" href="/css/common.css">
     <link rel="stylesheet" href="/ar/ar.css">
 </head>
 <body>
-
-<video id="camera-video" autoplay playsinline muted></video>
-
-<div class="status-bar">
-    <span class="status-text" id="status">初始化</span>
-    <span class="status-badge">书途AR</span>
-</div>
-
-<div class="control-bar">
-    <div class="debug-text" id="debug">就绪</div>
-    <button id="centerBtn" class="secondary">中心</button>
-    <button id="randomBtn">随机</button>
-    <button id="clearBtn" class="clear">清除</button>
-    <div class="coord-group">
-        <label>X</label>
-        <input type="number" id="manualX" value="375" step="1">
-        <label>Y</label>
-        <input type="number" id="manualY" value="667" step="1">
-        <button id="manualBtn">→</button>
+<header class="app-header">
+    <div>
+        <strong>BookWay</strong>
     </div>
-</div>
+    <button id="backHomeBtn" type="button">首页</button>
+</header>
 
-<div class="landscape-hint" id="landscapeHint">
-    请将手机横屏使用
+<main class="app-shell">
+    <section class="app-view detect-view is-active" id="view-detect" data-view="detect">
+        <video id="camera-video" autoplay playsinline muted disablepictureinpicture controlslist="nodownload nofullscreen noplaybackrate"></video>
+
+        <div class="ar-hud">
+            <div class="status-bar">
+                <span class="status-text" id="status">输入书名</span>
+                <span class="status-badge">WS</span>
+            </div>
+
+            <button class="target-widget" id="targetWidget" type="button">
+                <span>目标</span>
+                <strong id="targetTitle">未设置</strong>
+                <em id="targetState">点击搜索</em>
+            </button>
+
+            <div class="control-bar">
+                <div class="debug-text" id="debug">点击搜索</div>
+            </div>
+        </div>
+
+        <div class="ar-actions">
+            <button class="floating-search-btn" id="openSearchBtn" type="button">搜索</button>
+            <button id="saveBtn" class="save" type="button">保存</button>
+            <button id="clearBtn" class="clear" type="button">清除</button>
+        </div>
+
+        <div class="landscape-hint" id="landscapeHint">
+            请横屏拍摄书架，识别框会更稳定
+        </div>
+    </section>
+
+    <section class="app-view" id="view-history" data-view="history">
+        <div class="panel-head">
+            <h1>保存记录</h1>
+        </div>
+        <div class="toolbar-row">
+            <button id="refreshHistoryBtn" type="button">刷新</button>
+            <button id="clearHistoryBtn" class="danger" type="button">清空</button>
+        </div>
+        <div class="result-list" id="historyList"></div>
+    </section>
+
+    <section class="app-view" id="view-profile" data-view="profile">
+        <div class="panel-head">
+            <h1>我的</h1>
+            <p>当前设备身份、通信方式与本地识别状态。</p>
+        </div>
+        <div class="profile-grid">
+            <div class="info-row">
+                <span>设备 ID</span>
+                <strong id="profileDeviceId">-</strong>
+            </div>
+            <div class="info-row">
+                <span>通信方式</span>
+                <strong>CPU WebSocket</strong>
+            </div>
+            <div class="info-row">
+                <span>当前目标</span>
+                <strong id="profileTargetTitle">未设置</strong>
+            </div>
+            <div class="info-row">
+                <span>搜索记录</span>
+                <strong id="profileHistoryCount">0 条</strong>
+            </div>
+        </div>
+    </section>
+</main>
+
+<nav class="bottom-tabs" aria-label="主导航">
+    <button class="tab-btn is-active" data-tab="detect" type="button">搜索检测</button>
+    <button class="tab-btn" data-tab="history" type="button">记录</button>
+    <button class="tab-btn" data-tab="profile" type="button">我的</button>
+</nav>
+
+<div class="search-sheet" id="searchSheet">
+    <div class="search-sheet__panel">
+        <div class="search-sheet__head">
+            <h2>搜索书籍</h2>
+            <button id="closeSearchBtn" type="button" aria-label="关闭搜索">×</button>
+        </div>
+        <div class="search-input-row">
+            <input id="searchInput" type="search" placeholder="输入要寻找的书名">
+            <button id="startSearchBtn" type="button">开始</button>
+        </div>
+        <div class="quick-results" id="quickResults"></div>
+    </div>
 </div>
 
 <div class="bw-modal bw-error-dialog" id="arErrorModal">
@@ -55,7 +125,7 @@ Copyright (C) 2026 书途视界 All Rights Reserved.
                 <h2 class="bw-modal__title" id="arErrorTitle">AR 异常</h2>
                 <p class="bw-modal__message" id="arErrorMessage">当前操作没有完成，请检查原因后重试。</p>
             </div>
-            <button class="bw-modal__close" id="arErrorClose" type="button">x</button>
+            <button class="bw-modal__close" id="arErrorClose" type="button">×</button>
         </div>
         <div class="bw-modal__body">
             <div class="bw-error-detail" id="arErrorDetail">请确认摄像头权限和网络连接正常。</div>
