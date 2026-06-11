@@ -1,5 +1,6 @@
 import json
 import hashlib
+import asyncio
 from typing import Optional, Tuple
 from sqlalchemy.orm import Session
 from redis.asyncio import Redis
@@ -27,18 +28,25 @@ class SearchEngine:
         self.app_state = app_state
         self.llm_engine = llm_engine
 
-    async def triple_stage_search(self, ocr_text: str, device_id: str, enable_llm: bool = True) -> SearchEngineResult:
+    async def triple_stage_search(self, ocr_text: str, device_id: str, track_id: str, ocr_conf: float, enable_llm: bool = True) -> SearchEngineResult:
         ocr_text = ocr_text.strip()
         if not ocr_text or len(ocr_text) < 2:
             return self._build_empty_result()
 
-        cache_key = f"book:search:{hashlib.md5(ocr_text.encode('utf-8')).hexdigest()}"
+        cache_key = f"book:search:track:{track_id}"
 
         # Redis 高速缓存 (TTL=300s)
         try:
             cached_data = await self.redis.get(cache_key)
             if cached_data:
-                return SearchEngineResult.model_validate_json(cached_data)
+                cached_result = SearchEngineResult.model_validate_json(cached_data)
+                # 计算缓存中的有效书名长度（如果缓存的是"未知书籍"，则认为其有效信息量为 0）
+                cached_valid_len = 0 if cached_result.title == "未知书籍" else len(cached_result.title)
+                # 如果新帧并未变得更清晰，且识别出的文字并没有变长，则沿用缓存
+                if ocr_conf <= cached_result.cached_ocr_conf + 0.15 and len(ocr_text) <= cached_valid_len:
+                    return cached_result
+                else:
+                    logger.info(f"[SearchEngine] Track {track_id} 画面质量或信息量提升，击穿旧缓存重试")
         except Exception as e:
             logger.warning(f"[SearchEngine] Redis 缓存读取异常: {e}")
 
@@ -48,14 +56,16 @@ class SearchEngine:
         if book:
             logger.info(f"[SearchEngine] Level-1 精确命中: {ocr_text}")
             result = self._to_result(book, 1.0, SearchLevelEnum.SQL.value)
+            result.cached_ocr_conf = ocr_conf
             await self._cache_result(cache_key, result)
             return result
 
         #  针对正式书库 (Book) 的宽容模糊纠错 
-        book, similarity = self._fuzzy_match(ocr_text, threshold=0.6)
+        book, similarity = await self._fuzzy_match(ocr_text, threshold=0.6)
         if book:
             logger.info(f"[SearchEngine] Level-2 模糊命中: {ocr_text} -> {book.title}, 相似度: {similarity:.2f}")
             result = self._to_result(book, similarity, SearchLevelEnum.Levenshtein.value)
+            result.cached_ocr_conf = ocr_conf
             await self._cache_result(cache_key, result)
             return result
 
@@ -64,21 +74,22 @@ class SearchEngine:
             logger.info(f"[SearchEngine] Level-3 触发待确认库 LLM 纠错: {ocr_text}")
             llm_result = await self._llm_pending_match_and_record(ocr_text, device_id)
             if llm_result:
-                # 不管是新建还是累加，由于 LLM 调用开销大，也将结果写入 Redis 保护
+                llm_result.cached_ocr_conf = ocr_conf
                 await self._cache_result(cache_key, llm_result)
                 return llm_result
+            
+        # 即使没查到任何书，也要用更高的置信度更新缓存，防止每帧都击穿去查库
+        empty_result = self._build_empty_result()
+        empty_result.cached_ocr_conf = ocr_conf
+        await self._cache_result(cache_key, empty_result)
 
-        return self._build_empty_result()
+        return empty_result
 
-
-
-    def _fuzzy_match(self, ocr_text: str, threshold: float) -> Tuple[Optional[Book], float]:
+    async def _fuzzy_match(self, ocr_text: str, threshold: float) -> Tuple[Optional[Book], float]:
         # 直接从内存读取候选列表 
         candidates = self.app_state.book_candidates 
-        # 动态计算最大容忍的编辑距离
-        max_allowed_distance = (1.0 - threshold) * len(ocr_text)
         # 将动态算出的距离传给 OCRMatcher
-        match_result = OCRMatcher.find_best_match(ocr_text, candidates, threshold=max_allowed_distance)
+        match_result = await asyncio.to_thread(OCRMatcher.find_best_match, ocr_text, candidates, float('inf'))
     
         if match_result:
             matched_title, distance = match_result
@@ -91,7 +102,6 @@ class SearchEngine:
                     return book, similarity
                     
         return None, 0.0
-
 
     async def _llm_pending_match_and_record(self, ocr_text: str, device_id: str) -> Optional[SearchEngineResult]:
         """
@@ -141,6 +151,9 @@ class SearchEngine:
                         if not new_book.isbn or new_book.isbn.strip() == "":
                             new_book.isbn = None
                         self.db.add(new_book)
+                        # 同步更新全局内存候选库
+                        if hasattr(self.app_state, "book_candidates"):
+                            self.app_state.book_candidates.append(clean_title)
                         
                     pending.status = PendingBookStatus.APPROVED
                     is_pending_flag = False 
@@ -172,8 +185,6 @@ class SearchEngine:
             logger.error(f"[SearchEngine] LLM 纠错环节异常: {e}")
             self.db.rollback()
             return None
-
-
 
     async def _cache_result(self, key: str, result: SearchEngineResult):
         try:

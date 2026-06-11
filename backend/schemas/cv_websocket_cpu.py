@@ -48,6 +48,8 @@ class WSProcessingData(BaseModel):
     recommendation: str
     ocr_confidence: float
     search_level: str = SearchLevelEnum.PRIMARY.value
+    title_similarity: float = Field(0.0, description="识别文本与检索结果的字符相似度")
+    is_target: bool = Field(False, description="是否命中用户设定的目标搜寻书籍")
 
 class WSProcessingEvent(WSBaseEvent):
     event: WSStatusEnum = WSStatusEnum.PROCESSING

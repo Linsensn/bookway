@@ -21,3 +21,4 @@ class SearchEngineResult(BaseModel):
     confidence: float = Field(..., description="当前层级的匹配置信度")
     search_level: str = Field(..., description="命中层级: 1-SQL, 2-模糊, 3-LLM, 0-未找到")
     is_pending: bool = Field(default=False, description="是否属于待审核的幻觉/新生数据")
+    cached_ocr_conf: float = Field(default=0.0, description="写入缓存时的OCR置信度")

@@ -105,7 +105,7 @@ class VisionEngine:
 
         if len(keep_indices) > 0:
             # 兼容不同版本 OpenCV 返回的嵌套格式
-            keep_indices = keep_indices.flatten() 
+            keep_indices = np.array(keep_indices).flatten() 
             best_overall_score = float(np.max(np.array(nms_scores)[keep_indices]))
 
             # 遍历所有保留下来的有效书脊
