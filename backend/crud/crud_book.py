@@ -150,3 +150,15 @@ def delete_book(db: Session, book: Book):
     
     db.delete(book)
     db.commit()
+
+def get_book_by_title_exact(db: Session, title: str) -> Optional[Book]:
+    """
+    [检索引擎专用] 根据书名进行 100% 精确匹配
+    """
+    return db.query(Book).filter(Book.title == title).first()
+
+def get_all_books_basic_info(db: Session):
+    """
+    [检索引擎专用] 仅拉取用于 Levenshtein 模糊计算的必要字段
+    """
+    return db.query(Book.id, Book.title, Book.author, Book.publisher).all()

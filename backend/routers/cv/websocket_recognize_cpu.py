@@ -18,10 +18,11 @@ from loguru import logger
 from fastapi import APIRouter, WebSocket, WebSocketDisconnect
 from fastapi.encoders import jsonable_encoder
 from config.settings import settings
+from utils.deps import get_db 
+from utils.search_engine import SearchEngine 
 
 from utils.vision_engine import VisionEngine
 from utils.ocr_engine import OCREngine
-from schemas.cv import SearchLevelEnum
 
 from schemas.cv_websocket_cpu import (
     WSYoloDoneEvent, WSProcessingEvent, WSEndEvent, 
@@ -36,6 +37,7 @@ async def websocket_recognize_cpu(websocket: WebSocket):
     await websocket.accept()
     logger.info(f"[WebSocket-CPU] 客户端已连接: {websocket.client}")
     
+    device_id = websocket.headers.get("X-Device-ID", "unknown_device")
     try:
         # 获取 YOLO ONNX Session
         yolo_session = websocket.app.state.yolo_model
@@ -126,40 +128,68 @@ async def websocket_recognize_cpu(websocket: WebSocket):
                     logger.warning(f"[WS-CPU Debug] YOLO 标注图保存失败: {e}")
 
             # PROCESSING 
-            for idx, (ar_coord, spine_img) in enumerate(zip(ar_raw_list, spine_tensors)):
-                try:
-                    # 调用 ocr_engine.run() 进行轻量化推理
-                    title_text, ocr_conf = await asyncio.to_thread(ocr_engine.run, spine_img)
+            # 每帧只开启一个数据库 Session，该帧内所有书复用此连接
+            db_gen = get_db()
+            db_session = next(db_gen)
+            
+            try:
+                # 实例化三级检索引擎
+                search_engine = SearchEngine(
+                    db=db_session,
+                    redis_client=websocket.app.state.redis,
+                    app_state=websocket.app.state,
+                    llm_engine=getattr(websocket.app.state, "llm_engine", None)
+                )
 
-                    # Debug：保存单张 OCR 裁切图
-                    if settings.DEBUG and save_dir:
-                        try:
-                            safe_title = re.sub(r'[\\/*?:"<>|]', "_", title_text) or "未识别"
-                            filename = f"ocr_{idx+1}_{safe_title}_{ocr_conf:.2f}.jpg"
-                            cv2.imwrite(os.path.join(save_dir, filename), spine_img)
-                        except Exception as e:
-                            logger.warning(f"[WS-CPU Debug] OCR 裁切图保存失败: {e}")
+                # 遍历每本书脊进行 OCR 与检索
+                for idx, (ar_coord, spine_img) in enumerate(zip(ar_raw_list, spine_tensors)):
+                    try:
+                        title_text, ocr_conf = await asyncio.to_thread(ocr_engine.run, spine_img)
 
-                    proc_data = WSProcessingData(
-                        title=title_text,
-                        author="待检索",
-                        cover_url="",
-                        recommendation="",
-                        ocr_confidence=ocr_conf
-                    )
-                    
-                    proc_event = WSProcessingEvent(
-                        index=idx + 1,
-                        book_id=ar_coord["book_id"],
-                        data=proc_data
-                    )
-                    await websocket.send_json(jsonable_encoder(proc_event))
+                        # Debug：保存单张 OCR 裁切图
+                        if settings.DEBUG and save_dir:
+                            try:
+                                safe_title = re.sub(r'[\\/*?:"<>|]', "_", title_text) or "未识别"
+                                filename = f"ocr_{idx+1}_{safe_title}_{ocr_conf:.2f}.jpg"
+                                cv2.imwrite(os.path.join(save_dir, filename), spine_img)
+                            except Exception as e:
+                                logger.warning(f"[WS-CPU Debug] OCR 裁切图保存失败: {e}")
 
-                except Exception as e:
-                    logger.error(f"[WebSocket-CPU] 识别第 {idx+1} 本书发生异常: {e}")
-                    continue 
-                finally:
-                    await asyncio.sleep(0.001)
+                        # 调用检索引擎 
+                        search_result = await search_engine.triple_stage_search(
+                            ocr_text=title_text,
+                            device_id=device_id,
+                            enable_llm=settings.LLM_ENABLED
+                        )
+
+                        # 将检索结果组装下发给前端
+                        proc_data = WSProcessingData(
+                            title=search_result.title,
+                            author=search_result.author,
+                            cover_url=search_result.cover_url,
+                            recommendation=search_result.recommendation, 
+                            ocr_confidence=ocr_conf,
+                            search_level=search_result.search_level
+                        )
+                        
+                        proc_event = WSProcessingEvent(
+                            index=idx + 1,
+                            book_id=ar_coord["book_id"],
+                            data=proc_data
+                        )
+                        await websocket.send_json(jsonable_encoder(proc_event))
+
+                    except Exception as e:
+                        logger.error(f"[WebSocket-CPU] 识别第 {idx+1} 本书发生异常: {e}")
+                        continue 
+                    finally:
+                        # 让出事件循环，防止阻塞心跳
+                        await asyncio.sleep(0.001)
+
+            finally:
+                # 当前帧处理完毕后，确保释放数据库连接
+                db_session.close()
+                db_gen.close()
 
             # 状态流转 
             process_time_ms = int((time.time() - start_time) * 1000)

@@ -35,7 +35,7 @@ class Book(BaseModel):
 
     title = Column(String(255), nullable=False, comment="图书标题")
     author = Column(String(255), nullable=False, comment="作者姓名")
-    isbn = Column(String(20), unique=True, index=True, nullable=False, comment="ISBN")
+    isbn = Column(String(20), unique=True, index=True, nullable=True, comment="ISBN")
     publisher = Column(String(255), nullable=True, comment="出版社名称")
     publish_date = Column(Date, nullable=True, comment="出版日期")
     cover_url = Column(Text, nullable=True, comment="封面图片URL")
@@ -62,7 +62,7 @@ class Book(BaseModel):
         return cls(
             title=pending.title,
             author=pending.author,
-            isbn=pending.isbn or "",
+            isbn=pending.isbn or None,
             publisher=pending.publisher,
             publish_date=pending.publish_date,
             cover_url=pending.cover_url,

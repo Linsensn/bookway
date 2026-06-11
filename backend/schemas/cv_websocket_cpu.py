@@ -21,7 +21,7 @@ class WSStatusEnum(str, Enum):
     PROCESSING = "processing"
     END = "end"
     ERROR = "error"
-    EMPTY = "empty" # 扩展一个状态：画面中没书时触发
+    EMPTY = "empty"
 
 class WSBaseEvent(BaseModel):
     """所有 WS 响应事件的基类"""
@@ -47,7 +47,7 @@ class WSProcessingData(BaseModel):
     cover_url: str
     recommendation: str
     ocr_confidence: float
-    search_level: int = SearchLevelEnum.PRIMARY.value
+    search_level: str = SearchLevelEnum.PRIMARY.value
 
 class WSProcessingEvent(WSBaseEvent):
     event: WSStatusEnum = WSStatusEnum.PROCESSING

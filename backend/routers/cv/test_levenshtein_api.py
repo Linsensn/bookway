@@ -15,7 +15,7 @@ from fastapi import APIRouter
 from schemas.common import ResponseModel
 from utils.response import success
 from utils.levenshtein import OCRMatcher
-from schemas.schemas_test_levenshtein import LevenshteinTestRequest, LevenshteinTestResponseData, CandidateDistanceInfo
+from schemas.schema_test_levenshtein import LevenshteinTestRequest, LevenshteinTestResponseData, CandidateDistanceInfo
 
 router = APIRouter(tags=["算法单体调试"])
 logger = logging.getLogger(__name__)

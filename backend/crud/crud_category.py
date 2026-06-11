@@ -9,6 +9,7 @@ Copyright (C) 2026 书途视界 All Rights Reserved.
 """
 
 from sqlalchemy.orm import Session
+from config.database import SessionLocal
 from models.category import Category
 from models.book import Book
 from models.pending_book import PendingBook
