@@ -194,6 +194,41 @@ body[data-ar-view="detect"] .app-header {
     font-size: 12px;
 }
 
+.saved-books {
+    display: grid;
+    gap: 8px;
+    margin-top: 10px;
+}
+
+.saved-book {
+    padding: 9px 10px;
+    border-left: 3px solid #21b573;
+    background: #f7f9fc;
+}
+
+.saved-book.is-target {
+    border-left-color: #ffcc00;
+    background: #fff9dc;
+}
+
+.saved-book strong,
+.saved-book span {
+    display: block;
+}
+
+.saved-book span {
+    margin-top: 3px;
+    color: #607089;
+    font-size: 12px;
+}
+
+.saved-book p {
+    margin: 7px 0 0;
+    color: #344054;
+    font-size: 13px;
+    line-height: 1.45;
+}
+
 .profile-grid {
     display: grid;
     gap: 10px;
@@ -313,6 +348,41 @@ body[data-ar-view="detect"] .app-header {
     color: #fff;
 }
 
+.target-recommendation {
+    position: fixed;
+    top: 58px;
+    right: 12px;
+    z-index: 1300;
+    width: min(280px, calc(100vw - 110px));
+    padding: 9px 11px;
+    border-left: 3px solid #ffcc00;
+    border-radius: 6px;
+    background: rgba(10, 15, 24, 0.82);
+    color: #fff;
+    backdrop-filter: blur(8px);
+    pointer-events: none;
+}
+
+.target-recommendation[hidden] {
+    display: none;
+}
+
+.target-recommendation strong {
+    color: #ffcc00;
+    font-size: 12px;
+}
+
+.target-recommendation p {
+    display: -webkit-box;
+    margin: 4px 0 0;
+    overflow: hidden;
+    color: #f3f6fb;
+    font-size: 12px;
+    line-height: 1.45;
+    -webkit-box-orient: vertical;
+    -webkit-line-clamp: 3;
+}
+
 .ar-actions {
     position: fixed;
     top: 14px;
@@ -428,7 +498,7 @@ body[data-ar-view="detect"] .tab-btn {
 .search-sheet {
     position: fixed;
     inset: 0;
-    z-index: 8000;
+    z-index: 12000;
     display: none;
     align-items: flex-start;
     justify-content: center;
@@ -551,6 +621,22 @@ body[data-ar-view="detect"] .tab-btn {
     font-weight: 800;
 }
 
+.search-option {
+    display: flex;
+    align-items: center;
+    gap: 8px;
+    margin-top: 12px;
+    color: #344054;
+    font-size: 13px;
+}
+
+.search-option input {
+    width: 18px;
+    height: 18px;
+    margin: 0;
+    accent-color: #1769e0;
+}
+
 .quick-results {
     display: grid;
     gap: 8px;
@@ -589,9 +675,12 @@ body[data-ar-view="detect"] .tab-btn {
     position: fixed;
     border: 3px solid #21f58b;
     border-radius: 4px;
-    z-index: 9997;
+    z-index: 1100;
     pointer-events: none;
     box-shadow: 0 0 10px rgba(33, 245, 139, 0.35);
+    transition: left 120ms linear, top 120ms linear, width 120ms linear, height 120ms linear,
+        border-color 120ms ease, box-shadow 120ms ease;
+    will-change: left, top, width, height;
 }
 
 .book-box.is-target {
@@ -652,6 +741,18 @@ body[data-ar-view="detect"] .tab-btn {
         min-width: 48px;
         padding: 0 10px;
         font-size: 12px;
+    }
+
+    .target-recommendation {
+        top: 50px;
+        right: 8px;
+        width: min(230px, 32vw);
+        padding: 7px 9px;
+    }
+
+    .target-recommendation p {
+        font-size: 11px;
+        -webkit-line-clamp: 2;
     }
 
     .bottom-tabs {

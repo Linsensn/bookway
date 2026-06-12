@@ -13,6 +13,7 @@ import { updateArrow, hideArrow } from './arrow.js'
 
 let lastBookList = [];
 let searchTarget = '';
+const boxElements = new Map();
 export let trackedBook = null;
 
 export const BOOK_TRACKING = {
@@ -20,8 +21,12 @@ export const BOOK_TRACKING = {
     centerWeight: 0.55,
     confidenceWeight: 0.35,
     areaWeight: 0.1,
-    boxSmoothAlpha: 0.32,
-    maxBoxMatchDistance: 0.16
+    steadySmoothAlpha: 0.28,
+    followSmoothAlpha: 0.72,
+    catchUpSmoothAlpha: 0.96,
+    steadyDistance: 0.004,
+    catchUpDistance: 0.035,
+    maxBoxMatchDistance: 0.04
 };
 
 export function setSearchTarget(title) {
@@ -34,8 +39,7 @@ function normalizeText(value) {
 }
 
 function matchesTarget(book) {
-    if (!searchTarget) return false;
-    return normalizeText(`${book.title || ''}${book.author || ''}`).includes(searchTarget);
+    return book?.is_target === true;
 }
 
 function getBookArea(book) {
@@ -59,9 +63,20 @@ function smoothValue(previous, next, alpha) {
 }
 
 function smoothBookBox(previous, next) {
-    const alpha = BOOK_TRACKING.boxSmoothAlpha;
+    const centerDistance = getNormalizedDistance(previous, next);
+    const sizeDistance = Math.max(
+        Math.abs(previous.normalized_w - next.normalized_w),
+        Math.abs(previous.normalized_h - next.normalized_h)
+    );
+    const movement = Math.max(centerDistance, sizeDistance);
+    const alpha = movement <= BOOK_TRACKING.steadyDistance
+        ? BOOK_TRACKING.steadySmoothAlpha
+        : movement >= BOOK_TRACKING.catchUpDistance
+            ? BOOK_TRACKING.catchUpSmoothAlpha
+            : BOOK_TRACKING.followSmoothAlpha;
     return {
         ...next,
+        render_key: previous.render_key || previous.book_id || next.book_id,
         normalized_x: smoothValue(previous.normalized_x, next.normalized_x, alpha),
         normalized_y: smoothValue(previous.normalized_y, next.normalized_y, alpha),
         normalized_w: smoothValue(previous.normalized_w, next.normalized_w, alpha),
@@ -70,6 +85,19 @@ function smoothBookBox(previous, next) {
 }
 
 function findNearestPrevious(book, candidates, usedIndexes) {
+    const stableIdIndex = candidates.findIndex((candidate, index) => (
+        !usedIndexes.has(index)
+        && book.book_id
+        && candidate.book_id === book.book_id
+    ));
+    if (stableIdIndex !== -1) {
+        return {
+            candidate: candidates[stableIdIndex],
+            index: stableIdIndex,
+            distance: getNormalizedDistance(book, candidates[stableIdIndex])
+        };
+    }
+
     return candidates
         .map((candidate, index) => ({
             candidate,
@@ -81,12 +109,14 @@ function findNearestPrevious(book, candidates, usedIndexes) {
 }
 
 function smoothBookList(list) {
-    if (!lastBookList.length) return [...list];
+    if (!lastBookList.length) {
+        return list.map(book => ({ ...book, render_key: book.book_id }));
+    }
 
     const usedIndexes = new Set();
     return list.map(book => {
         const matched = findNearestPrevious(book, lastBookList, usedIndexes);
-        if (!matched) return book;
+        if (!matched) return { ...book, render_key: book.book_id };
 
         usedIndexes.add(matched.index);
         return smoothBookBox(matched.candidate, book);
@@ -117,23 +147,11 @@ function selectTrackedBook(list) {
         return trackedBook;
     }
 
-    if (trackedBook) {
-        const nearest = list
-            .map(book => ({ book, distance: getNormalizedDistance(book, trackedBook) }))
-            .sort((a, b) => a.distance - b.distance)[0];
-        if (nearest && nearest.distance <= BOOK_TRACKING.maxNormalizedJump) {
-            trackedBook = nearest.book;
-            return trackedBook;
-        }
-    }
-
-    trackedBook = list
-        .map(book => ({ book, score: scoreInitialBook(book) }))
-        .sort((a, b) => b.score - a.score)[0]?.book || null;
-    return trackedBook;
+    trackedBook = null;
+    return null;
 }
 
-function drawBookBox(book) {
+function updateBookBox(box, book) {
     const tl = backendToScreen(book.normalized_x - book.normalized_w / 2, book.normalized_y - book.normalized_h / 2);
     const br = backendToScreen(book.normalized_x + book.normalized_w / 2, book.normalized_y + book.normalized_h / 2);
     const displayRect = getVideoDisplayRect();
@@ -143,41 +161,67 @@ function drawBookBox(book) {
     const bottom = Math.max(displayRect.top, Math.min(br.y, displayRect.top + displayRect.height));
     const isMatch = matchesTarget(book);
 
-    const box = document.createElement('div');
     box.className = `book-box${isMatch ? ' is-target' : ''}`;
     box.style.left = `${left}px`;
     box.style.top = `${top}px`;
     box.style.width = `${Math.max(2, right - left)}px`;
     box.style.height = `${Math.max(2, bottom - top)}px`;
 
-    const label = document.createElement('div');
-    label.className = 'book-box__label';
+    let label = box.querySelector('.book-box__label');
+    if (!label) {
+        label = document.createElement('div');
+        label.className = 'book-box__label';
+        box.appendChild(label);
+    }
     const title = book.title || '识别中';
     const shortTitle = title.length > 10 ? `${title.slice(0, 8)}..` : title;
     label.textContent = `${shortTitle} ${Math.round(getOcrConfidence(book) * 100)}%`;
-    box.appendChild(label);
-
     return box;
 }
 
+function getOrCreateBookBox(book) {
+    const key = book.render_key || book.book_id || `${book.normalized_x}:${book.normalized_y}`;
+    let box = boxElements.get(key);
+    if (!box) {
+        box = document.createElement('div');
+        box.dataset.bookId = key;
+        document.body.appendChild(box);
+        boxElements.set(key, box);
+    }
+    return updateBookBox(box, book);
+}
+
 function clearBookBoxesOnly() {
-    document.querySelectorAll('.book-box').forEach(box => box.remove());
+    boxElements.forEach(box => box.remove());
+    boxElements.clear();
 }
 
 export function drawBookList(list) {
-    clearBookBoxesOnly();
     if (!list?.length) {
-        clearAllBookBoxes(true);
+        clearAllBookBoxes();
         return;
     }
 
     const renderedList = smoothBookList(list);
     lastBookList = renderedList.map(book => ({ ...book }));
-    renderedList.forEach(book => document.body.appendChild(drawBookBox(book)));
+    const activeKeys = new Set();
+    renderedList.forEach(book => {
+        const key = book.render_key || book.book_id || `${book.normalized_x}:${book.normalized_y}`;
+        activeKeys.add(key);
+        getOrCreateBookBox(book);
+    });
+    boxElements.forEach((box, key) => {
+        if (!activeKeys.has(key)) {
+            box.remove();
+            boxElements.delete(key);
+        }
+    });
     const target = selectTrackedBook(renderedList);
     if (target) {
         const p = backendToScreen(target.normalized_x, target.normalized_y);
         updateArrow(p.x, p.y);
+    } else {
+        hideArrow();
     }
 }
 
