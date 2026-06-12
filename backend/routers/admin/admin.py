@@ -14,13 +14,50 @@ from sqlalchemy.orm import Session
 
 from crud import crud_admin
 from models.admin import Admin
-from schemas.admin import AdminCreateRequest, AdminUpdateRequest, AdminResponse
+from schemas.admin import AdminCreateRequest, AdminUpdateRequest, AdminResponse, AdminChangePasswordRequest
 from schemas.common import ResponseModel, PageResult
 from utils.response import success
 from utils.exceptions import CustomAPIException, ErrorCode
 from utils.deps import get_db, get_current_admin
+from utils.security import verify_password
 
 router = APIRouter(tags=["管理员管理"])
+
+@router.put("/password", 
+            summary="修改当前管理员密码",
+            response_model=ResponseModel)
+async def change_password(
+    password_data: AdminChangePasswordRequest,
+    db: Session = Depends(get_db),
+    current_admin: Admin = Depends(get_current_admin)
+):
+    """
+    修改当前登录管理员的密码
+    
+    Args:
+        password_data (AdminChangePasswordRequest): 包含旧密码和新密码的请求体数据
+        db (Session): 数据库会话，由 Depends(get_db) 提供
+        current_admin (Admin): 当前登录的管理员信息，由 Depends(get_current_admin) 提供
+    
+    Returns:
+        ResponseModel: 包含成功提示的统一响应结构
+    
+    Raises:
+        CustomAPIException: 当旧密码验证失败时抛出
+    """
+    
+    # 验证旧密码是否正确
+    if not verify_password(password_data.old_password, current_admin.password_hash):
+        raise CustomAPIException(code=ErrorCode.PASSWORD_INCORRECT)
+    
+    # 如果新旧密码相同，可以按需增加校验拦截
+    if password_data.old_password == password_data.new_password:
+        raise CustomAPIException(code=ErrorCode.NEW_PASSWORD_SAME_AS_OLD) 
+        
+    # 调用 CRUD 层更新密码
+    crud_admin.change_admin_password(db, current_admin, password_data.new_password)
+    
+    return success(message="密码修改成功，建议重新登录")
 
 @router.get("/list", 
             summary="获取管理员分页列表", 
@@ -221,3 +258,4 @@ async def restore_admin(
     
     restored_admin = crud_admin.restore_admin(db, admin)
     return success(data=AdminResponse.model_validate(restored_admin).model_dump(), message="撤销注销成功，账号已恢复")
+
