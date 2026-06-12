@@ -34,6 +34,7 @@ class WSYoloBox(BaseModel):
     normalized_y: float = Field(...)
     normalized_w: float = Field(...)
     normalized_h: float = Field(...)
+    content_changed: bool = Field(False, description="该追踪框内的视觉内容是否已发生明显变化")
 
 class WSYoloDoneEvent(WSBaseEvent):
     event: WSStatusEnum = WSStatusEnum.YOLO_DONE
@@ -46,6 +47,7 @@ class WSProcessingData(BaseModel):
     author: str
     cover_url: str
     recommendation: str
+    recommendation_status: str = Field("idle", description="推荐状态：idle / generating / ready / disabled / error")
     ocr_confidence: float
     search_level: str = SearchLevelEnum.PRIMARY.value
     title_similarity: float = Field(0.0, description="识别文本与检索结果的字符相似度")
