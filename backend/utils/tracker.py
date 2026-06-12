@@ -71,14 +71,22 @@ class IoUTracker:
         # 贪婪匹配 IoU
         if self.tracks and det_boxes:
             iou_matrix = [[calculate_iou(trk.box, det) for det in det_boxes] for trk in self.tracks]
-            
-            for t_idx in range(len(self.tracks)):
-                if not unmatched_dets: break
-                best_det_idx = max(unmatched_dets, key=lambda d_idx: iou_matrix[t_idx][d_idx])
-                if iou_matrix[t_idx][best_det_idx] >= self.iou_threshold:
-                    matched_indices.append((t_idx, best_det_idx))
-                    unmatched_dets.remove(best_det_idx)
-                    unmatched_trks.remove(t_idx)
+            candidates = sorted(
+                (
+                    (iou_matrix[t_idx][d_idx], t_idx, d_idx)
+                    for t_idx in range(len(self.tracks))
+                    for d_idx in range(len(det_boxes))
+                    if iou_matrix[t_idx][d_idx] >= self.iou_threshold
+                ),
+                reverse=True
+            )
+
+            for _, t_idx, d_idx in candidates:
+                if t_idx not in unmatched_trks or d_idx not in unmatched_dets:
+                    continue
+                matched_indices.append((t_idx, d_idx))
+                unmatched_dets.remove(d_idx)
+                unmatched_trks.remove(t_idx)
 
         # 更新已匹配的轨迹
         for t_idx, d_idx in matched_indices:
