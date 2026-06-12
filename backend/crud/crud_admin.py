@@ -184,3 +184,22 @@ def update_last_login(db: Session, admin: Admin, ip: str) -> Admin:
     db.commit()
     db.refresh(admin)
     return admin
+
+def change_admin_password(db: Session, admin: Admin, new_password: str) -> Admin:
+    """
+    修改管理员密码
+    
+    Args:
+        db (Session): 数据库会话
+        admin (Admin): 当前要修改密码的管理员对象
+        new_password (str): 新的明文密码
+    
+    Returns:
+        Admin: 已更新密码哈希的管理员对象
+    """
+    from utils.security import get_password_hash
+    
+    admin.password_hash = get_password_hash(new_password)
+    db.commit()
+    db.refresh(admin)
+    return admin
