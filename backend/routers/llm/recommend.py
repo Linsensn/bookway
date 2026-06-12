@@ -14,11 +14,12 @@ from loguru import logger
 
 from utils.response import success
 from utils.exceptions import CustomAPIException, ErrorCode
+from schemas.common import ResponseModel
 from schemas.schema_llm import RecommendResponseData
 
 router = APIRouter(tags=["AI书籍推荐"])
 
-@router.post("/recommend")
+@router.post("/recommend", response_model=ResponseModel[RecommendResponseData], summary="生成书籍推荐语")
 async def generate_book_recommendation(
     request: Request,
     book_title: str = Form(..., description="书籍名称"),
