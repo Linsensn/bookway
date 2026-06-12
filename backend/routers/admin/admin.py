@@ -50,7 +50,7 @@ async def change_password(
     if not verify_password(password_data.old_password, current_admin.password_hash):
         raise CustomAPIException(code=ErrorCode.PASSWORD_INCORRECT)
     
-    # 如果新旧密码相同，可以按需增加校验拦截
+    # 如果新旧密码相同，拦截
     if password_data.old_password == password_data.new_password:
         raise CustomAPIException(code=ErrorCode.NEW_PASSWORD_SAME_AS_OLD) 
         
