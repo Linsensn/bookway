@@ -62,13 +62,13 @@ class OCREngine:
             
             # 兜底空字符串
             if not title_text.strip():
-                return "未知书名", 0.0
+                return "", 0.0
                 
             return title_text, float(ocr_conf)
 
         except Exception as e:
             logger.error(f"[OCREngine] 推理发生异常: {e}")
-            return "未知书名", 0.0
+            return "", 0.0
 
     @staticmethod
     def _resize_norm_img(img: np.ndarray, max_wh_ratio: float) -> np.ndarray:

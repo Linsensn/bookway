@@ -15,18 +15,21 @@ from fastapi import FastAPI
 from fastapi.middleware.cors import CORSMiddleware
 from fastapi.exceptions import RequestValidationError
 import onnxruntime as ort
+import logging
 from config.settings import settings
 from config.logger_config import setup_logger
 from config.state import MODEL_STATUS
+from config.database import SessionLocal
 from sqlalchemy.exc import SQLAlchemyError
 from fastapi import HTTPException
 from utils.exceptions import CustomAPIException, custom_api_exception_handler
 from utils.exceptions import global_exception_handler, sqlalchemy_error_handler
 from utils.exceptions import http_exception_handler, validation_exception_handler
 from paddleocr import PaddleOCR
-import logging
 from routers import health
 from routers.admin import admin_router
+from redis.asyncio import Redis
+from crud.crud_book import get_all_books_basic_info
 
 # 初始化并获取 logger 实例
 logger = setup_logger()
@@ -51,9 +54,19 @@ async def lifespan(app: FastAPI):
     Raises:
         RuntimeError: 当本地 AI 模型权重文件缺失、或 GPU 显存不足(OOM)导致加载失败时，向外抛出致命错误以阻止服务器“带病启动”。
     """
-
+   
     logger.info("=" * 60)
     logger.info("[BookWay 引擎启动] 正在进行硬件感知与模型挂载...")
+
+    # 启动时加载所有书目到内存
+    db = SessionLocal()
+    try:
+        all_books = get_all_books_basic_info(db)
+        # 提取出干净的 title 列表，存入全局状态
+        app.state.book_candidates = [b[1] for b in all_books]
+        logger.info(f">> 成功将 {len(app.state.book_candidates)} 本书目加载至内存")
+    finally:
+        db.close()
     
     # 硬件策略感知
     USE_GPU = settings.USE_GPU
@@ -120,12 +133,27 @@ async def lifespan(app: FastAPI):
 
         # 初始化 LLM 客户端
         if settings.LLM_ENABLED:
-            # TODO: 实例化混元大模型 Client
-            time.sleep(0.5)
+            if not settings.LLM_API_KEY:
+                raise RuntimeError("大模型已启用，但缺少 LLM_API_KEY 环境变量")
+            
+            from utils.llm_engine import LLMEngine
+            app.state.llm_engine = LLMEngine()
+            
             MODEL_STATUS["llm"] = True
-            logger.info(">> 混元大模型 LLM 客户端初始化完毕")
+            logger.info(">> 混元/通用大模型 LLM 引擎挂载完毕")
         else:
             logger.info(">> LLM 大模型增强功能未启用 (LLM_ENABLED=false)")
+
+        logger.info(">> 正在建立 Redis 缓存高速通道...")
+        app.state.redis = Redis(
+            host=settings.REDIS_HOST, 
+            port=settings.REDIS_PORT, 
+            db=settings.REDIS_DB, 
+            decode_responses=True
+        )
+        # 测试一下连通性
+        await app.state.redis.ping()
+        logger.info(f">> Redis 缓存已就绪 (Host: {settings.REDIS_HOST}:{settings.REDIS_PORT})")
 
     except Exception as e:
         logger.error("=" * 60)
@@ -154,6 +182,7 @@ async def lifespan(app: FastAPI):
     MODEL_STATUS["yolo"] = False
     MODEL_STATUS["ocr"] = False
     MODEL_STATUS["llm"] = False
+    app.state.book_candidates.clear()
     logger.info(">> 资源释放完毕，服务安全停止。")
 
 # 初始化 FastAPI 实例
@@ -184,7 +213,6 @@ app.add_middleware(
     allow_headers=["*"],
 )
 
-
 # 挂载自定义业务异常拦截器
 app.add_exception_handler(CustomAPIException, custom_api_exception_handler)
 # 挂载 HTTPException 拦截器
@@ -202,3 +230,5 @@ from routers.admin import admin_router
 app.include_router(admin_router, prefix="/api/v1/admin")
 from routers.cv import cv_router
 app.include_router(cv_router, prefix="/api/v1/cv")
+from routers.llm import llm_router
+app.include_router(llm_router, prefix="/api/v1/llm")

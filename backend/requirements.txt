@@ -16,9 +16,13 @@ onnxruntime
 opencv-python-headless
 numpy==1.26.4
 paddleocr==2.7.3
+openai
 
 # jwt 鉴权
 passlib[bcrypt]==1.7.4
 python-jose==3.5.0
 python-multipart==0.0.20
 bcrypt==4.3.0
+
+redis>=5.0.0
+hiredis>=2.3.2

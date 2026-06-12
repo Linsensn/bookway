@@ -26,9 +26,13 @@ class Settings(BaseSettings):
         MYSQL_USER (str): 数据库用户名，默认为 "root"。
         MYSQL_PASSWORD (str): 数据库密码，默认为 ""。
         MYSQL_DATABASE (str): 数据库名称，默认为 "bookway_dev"。
-        HUNYUAN_SECRET_ID (str): 腾讯云大模型 API 密钥 ID，默认为 ""，强制要求在环境中配置。
-        HUNYUAN_SECRET_KEY (str): 腾讯云大模型 API 密钥 Key，默认为 ""，强制要求在环境中配置。
-        LLM_ENABLED (bool): 是否启用大模型推荐功能，默认为 True。
+        REDIS_HOST (str): Redis 主机地址，默认为 "127.0.0.1"。
+        REDIS_PORT (int): Redis 端口号，默认为 6379。
+        REDIS_DB (int): Redis 数据库编号，默认为 0。
+        LLM_ENABLED (bool): 是否启用大模型功能，默认为 True。
+        LLM_API_KEY (str): 大模型 API 密钥，默认为 "sk-xxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxx"。
+        LLM_BASE_URL (str): 大模型 API 基础 URL，默认为 "https://api.siliconflow.cn/v1"。
+        LLM_MODEL_NAME (str): 大模型名称，默认为 "Qwen/Qwen2.5-7B-Instruct"。
         P_NUM_THREADS (int): 处理器线程数，默认为 4。
         OPENBLAS_NUM_THREADS (int): OpenBLAS 线程数，默认为 4。
         MKL_NUM_THREADS (int): MKL 线程数，默认为 4。
@@ -49,11 +53,18 @@ class Settings(BaseSettings):
     MYSQL_USER: str = "root"
     MYSQL_PASSWORD: str = "bookway@MySQL"
     MYSQL_DATABASE: str = "bookway_dev"
+
+    REDIS_HOST: str = "127.0.0.1"
+    REDIS_PORT: int = 6379
+    REDIS_DB: int = 0
     
-    # 腾讯云大模型 API 密钥 (留空，强制要求在环境中配置)
-    HUNYUAN_SECRET_ID: str = ""
-    HUNYUAN_SECRET_KEY: str = ""
-    LLM_ENABLED: bool = True  # 是否启用大模型推荐功能，默认为 True
+    LLM_ENABLED: bool = True
+    # 密钥
+    LLM_API_KEY: str = "sk-xxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxx"
+    # 接口地址
+    LLM_BASE_URL: str = "https://api.siliconflow.cn/v1"
+    # 模型名称
+    LLM_MODEL_NAME: str = "Qwen/Qwen2.5-7B-Instruct"
 
     P_NUM_THREADS: int = 4
     OPENBLAS_NUM_THREADS: int = 4
