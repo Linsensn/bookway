@@ -30,13 +30,13 @@ let userSortField = 'id';
 let userSortOrder = 'asc';
 
 // 分页配置
-const PAGE_SIZE_OPTIONS = [10, 20, 50, 100];
+const PAGE_SIZE_OPTIONS = [8, 10, 20, 50, 100];
 let pendingPage = 1;
 let officialPage = 1;
 let categoryPage = 1;
 let userPage = 1;
-let pendingPageSize = 10;
-let officialPageSize = 10;
+let pendingPageSize = 8;
+let officialPageSize = 8;
 let categoryPageSize = 10;
 let userPageSize = 10;
 let pendingTotal = 0;
@@ -148,6 +148,13 @@ function formatDateTime(value) {
     return date.toLocaleString('zh-CN', { hour12: false });
 }
 
+function formatDate(value) {
+    if (!value) return '-';
+    const date = new Date(value);
+    if (Number.isNaN(date.getTime())) return value;
+    return date.toLocaleDateString('zh-CN');
+}
+
 function getAdminRoleText(role) {
     const roleMap = {
         admin: '超级管理员',
@@ -173,12 +180,15 @@ function renderPagination(containerId, currentPage, total, pageSize, pageSizeCal
     paginationContainer.appendChild(totalSpan);
 
     // 每页条数选择
+    const pageSizeContainer = document.createElement('span');
+    pageSizeContainer.className = 'pagination-pagesize-container';
+    
     const pageSizeSelect = document.createElement('select');
     pageSizeSelect.className = 'pagination-pagesize';
     PAGE_SIZE_OPTIONS.forEach(opt => {
         const option = document.createElement('option');
         option.value = opt;
-        option.textContent = `${opt}条/页`;
+        option.textContent = opt;
         if (opt === pageSize) option.selected = true;
         pageSizeSelect.appendChild(option);
     });
@@ -186,7 +196,10 @@ function renderPagination(containerId, currentPage, total, pageSize, pageSizeCal
         const newSize = parseInt(e.target.value);
         pageSizeCallback(newSize);
     };
-    paginationContainer.appendChild(pageSizeSelect);
+    
+    pageSizeContainer.appendChild(pageSizeSelect);
+    pageSizeContainer.appendChild(document.createTextNode(' 条/页'));
+    paginationContainer.appendChild(pageSizeContainer);
 
     // 上一页按钮
     const prevBtn = document.createElement('button');
@@ -311,11 +324,11 @@ let pendingBookCache = [];
 async function renderPending(keyword = '') {
     const tbody = document.getElementById('pendingTbody');
     const pageBox = document.getElementById('pendingPagination');
-    tbody.innerHTML = '<tr><td colspan="9" class="text-center text-muted py-4">加载中...</td></tr>';
+    tbody.innerHTML = '<tr><td colspan="15" class="text-center text-muted py-4">加载中...</td></tr>';
     pageBox.innerHTML = '';
 
     if (!localStorage.getItem('token')) {
-        tbody.innerHTML = '<tr><td colspan="9" class="text-center text-muted py-4">请先登录后查看待审核书库</td></tr>';
+        tbody.innerHTML = '<tr><td colspan="15" class="text-center text-muted py-4">请先登录后查看待审核书库</td></tr>';
         return;
     }
 
@@ -365,21 +378,45 @@ async function renderPending(keyword = '') {
         document.getElementById('pendingSelectAll').checked = false;
 
         if (list.length === 0) {
-            tbody.innerHTML = '<tr><td colspan="9" class="text-center text-muted py-4">暂无待审核图书</td></tr>';
+            tbody.innerHTML = '<tr><td colspan="15" class="text-center text-muted py-4">暂无待审核图书</td></tr>';
             return;
         }
 
+        // 获取分类名称映射
+        const categoryMap = {};
+        categoryDataCache.forEach(cat => {
+            categoryMap[cat.id] = cat.name;
+        });
+
         list.forEach(book => {
+            // 修复封面URL
+            let cover = book?.cover_url || book?.cover || '';
+            if (cover) {
+                if (cover.includes('doubanio.co') && !cover.includes('doubanio.com')) {
+                    cover = cover.replace('doubanio.co', 'doubanio.com');
+                }
+                if (!cover.startsWith('http')) {
+                    cover = 'https://' + cover;
+                }
+            }
+            cover = cover || 'https://via.placeholder.com/50x65';
+            
             const tr = document.createElement('tr');
             tr.innerHTML = `
             <td><input type="checkbox" class="pending-select" value="${book.id}"></td>
-            <td><img src="${book.cover_url}" width="50" onerror="this.src='https://via.placeholder.com/50'"></td>
+            <td><img src="${cover}" width="50" height="65" onerror="this.src='https://via.placeholder.com/50x65'" style="object-fit: cover;"></td>
             <td>${book.id}</td>
             <td>${book.title || ''}</td>
+            <td>${book.isbn || '-'}</td>
             <td>${book.author || ''}</td>
             <td>${book.publisher || ''}</td>
+            <td>${formatDate(book.publish_date) || '-'}</td>
+            <td>${categoryMap[book.category_id] || '-'}</td>
+            <td style="max-width: 150px;">${book.summary || '-'}</td>
+            <td style="max-width: 150px;">${book.rejected_reason || '-'}</td>
             <td>${getStatusText(book.status)}</td>
             <td>${formatDateTime(book.created_at)}</td>
+            <td>${formatDateTime(book.updated_at) || '-'}</td>
             <td>
                 <button class="btn btn-sm btn-primary me-1" onclick="confirmToOfficial(${book.id})">通过</button>
                 <button class="btn btn-sm btn-warning-custom me-1" onclick="rejectPendingBook(${book.id})">驳回</button>
@@ -395,7 +432,7 @@ async function renderPending(keyword = '') {
         );
     } catch (error) {
         if (currentRequestId === pendingRequestId) {
-            tbody.innerHTML = `<tr><td colspan="9" class="text-center text-danger py-4">${error.message || '待审核书库加载失败'}</td></tr>`;
+            tbody.innerHTML = `<tr><td colspan="15" class="text-center text-danger py-4">${error.message || '待审核书库加载失败'}</td></tr>`;
         }
     }
 }
@@ -433,11 +470,11 @@ function sortOfficial(field) {
 async function renderOfficial(keyword = '') {
     const tbody = document.getElementById('officialTbody');
     const pageBox = document.getElementById('officialPagination');
-    tbody.innerHTML = '<tr><td colspan="8" class="text-center text-muted py-4">加载中...</td></tr>';
+    tbody.innerHTML = '<tr><td colspan="13" class="text-center text-muted py-4">加载中...</td></tr>';
     pageBox.innerHTML = '';
 
     if (!localStorage.getItem('token')) {
-        tbody.innerHTML = '<tr><td colspan="8" class="text-center text-muted py-4">请先登录后查看正式书库</td></tr>';
+        tbody.innerHTML = '<tr><td colspan="13" class="text-center text-muted py-4">请先登录后查看正式书库</td></tr>';
         return;
     }
 
@@ -484,25 +521,51 @@ async function renderOfficial(keyword = '') {
         tbody.innerHTML = '';
 
         if (list.length === 0) {
-            tbody.innerHTML = '<tr><td colspan="8" class="text-center text-muted py-4">暂无正式书籍数据</td></tr>';
+            tbody.innerHTML = '<tr><td colspan="13" class="text-center text-muted py-4">暂无正式书籍数据</td></tr>';
             return;
         }
 
+        // 获取分类名称映射
+        const categoryMap = {};
+        categoryDataCache.forEach(cat => {
+            categoryMap[cat.id] = cat.name;
+        });
+
         list.forEach(book => {
-            const cover = book?.cover_url || 'https://via.placeholder.com/50';
+            // 修复封面URL - 处理不完整的URL
+            let cover = book?.cover_url || book?.cover || '';
+            if (cover) {
+                // 修复不完整的doubanio域名
+                if (cover.includes('doubanio.co') && !cover.includes('doubanio.com')) {
+                    cover = cover.replace('doubanio.co', 'doubanio.com');
+                }
+                // 确保URL完整
+                if (!cover.startsWith('http')) {
+                    cover = 'https://' + cover;
+                }
+            }
+            cover = cover || 'https://via.placeholder.com/50x65';
+            
             const tr = document.createElement('tr');
             tr.innerHTML = `
-                <td><img src="${cover}" width="50" onerror="this.src='https://via.placeholder.com/50'"></td>
+                <td><img src="${cover}" width="50" height="65" onerror="this.src='https://via.placeholder.com/50x65'" style="object-fit: cover;"></td>
                 <td>${book.id || '-'}</td>
                 <td>${book.title || ''}</td>
+                <td>${book.isbn || '-'}</td>
                 <td>${book.author || ''}</td>
                 <td>${book.publisher || ''}</td>
+                <td>${formatDate(book.publish_date) || '-'}</td>
+                <td>${categoryMap[book.category_id] || '-'}</td>
                 <td>${book.stock ?? 0}</td>
                 <td>${formatDateTime(book.created_at)}</td>
+                <td>${formatDateTime(book.updated_at) || '-'}</td>
+                <td style="max-width: 200px;">${book.summary || '-'}</td>
                 <td>
-                    <button class="btn btn-sm btn-info me-1" onclick="openBookDetail(${book.id})">详情</button>
-                    <button class="btn btn-sm btn-edit me-1" onclick="openEditBook(${book.id})">编辑</button>
-                    <button class="btn btn-sm btn-danger" onclick="deleteBook(${book.id})">删除</button>
+                    <div class="action-buttons">
+                        <button class="btn btn-sm btn-info" onclick="openBookDetail(${book.id})">详情</button>
+                        <button class="btn btn-sm btn-edit" onclick="openEditBook(${book.id})">编辑</button>
+                        <button class="btn btn-sm btn-danger" onclick="deleteBook(${book.id})">删除</button>
+                    </div>
                 </td>
             `;
             tbody.appendChild(tr);
@@ -514,7 +577,7 @@ async function renderOfficial(keyword = '') {
         );
     } catch (error) {
         if (currentRequestId === officialRequestId) {
-            tbody.innerHTML = `<tr><td colspan="8" class="text-center text-danger py-4">${error.message || '正式书库加载失败'}</td></tr>`;
+            tbody.innerHTML = `<tr><td colspan="13" class="text-center text-danger py-4">${error.message || '正式书库加载失败'}</td></tr>`;
         }
     }
 }
@@ -726,23 +789,33 @@ async function renderUser() {
             return;
         }
 
+        // 获取当前登录用户的角色
+        const currentRole = localStorage.getItem('role');
+        const isSuperAdmin = currentRole === 'admin';
+
         list.forEach(admin => {
             const tr = document.createElement('tr');
             const displayName = admin.nickname ? `${admin.username} (${admin.nickname})` : admin.username;
             const statusText = admin.is_active ? '' : ' / 已停用';
-            const statusAction = admin.is_active
-                ? `<button class="btn btn-sm btn-danger" onclick="deleteAdminUser(${admin.id})">删除</button>`
-                : `<button class="btn btn-sm btn-success" onclick="restoreAdminUser(${admin.id})">恢复</button>`;
+            
+            // 只有超级管理员才能看到操作按钮
+            let actionButtons = '-';
+            if (isSuperAdmin) {
+                const statusAction = admin.is_active
+                    ? `<button class="btn btn-sm btn-danger" onclick="deleteAdminUser(${admin.id})">删除</button>`
+                    : `<button class="btn btn-sm btn-success" onclick="restoreAdminUser(${admin.id})">恢复</button>`;
+                actionButtons = `
+                    <button class="btn btn-sm btn-edit me-1" onclick="openEditUser(${admin.id})">编辑权限</button>
+                    ${statusAction}
+                `;
+            }
 
             tr.innerHTML = `
                 <td>${admin.id}</td>
                 <td>${displayName}</td>
                 <td>${getAdminRoleText(admin.role)}${statusText}</td>
                 <td>${formatDateTime(admin.created_at)}</td>
-                <td>
-                    <button class="btn btn-sm btn-edit me-1" onclick="openEditUser(${admin.id})">编辑权限</button>
-                    ${statusAction}
-                </td>
+                <td>${actionButtons}</td>
             `;
             tbody.appendChild(tr);
         });
@@ -1165,19 +1238,34 @@ window.onload = function () {
 function initAuthState() {
     const token = localStorage.getItem('token');
     const username = localStorage.getItem('username') || '管理员';
+    const role = localStorage.getItem('role');
     if (token) {
         hideElement('unloginState');
         showElement('loginState');
         document.getElementById('currentUsername').textContent = username;
+        
+        // 只有超级管理员才能看到添加成员按钮
+        if (role === 'admin') {
+            showElement('addAdminBtn');
+        } else {
+            hideElement('addAdminBtn');
+        }
     } else {
         showElement('unloginState');
         hideElement('loginState');
+        hideElement('addAdminBtn');
     }
 }
 
 function openAuthModal(type) {
     showElement('authModal');
-    switchModal(type);
+    if (type === 'login') {
+        showElement('loginBox');
+        hideElement('registerBox');
+    } else {
+        hideElement('loginBox');
+        showElement('registerBox');
+    }
 }
 
 function switchModal(type) {
@@ -1209,8 +1297,11 @@ async function handleLogin() {
             body
         });
         localStorage.setItem('token', data.access_token);
-        localStorage.setItem('username', data.nickname || username);
+        localStorage.setItem('username', username);  // 保存登录账号
         localStorage.setItem('role', data.role || '');
+        localStorage.setItem('createdAt', data.created_at || '');
+        localStorage.setItem('lastLoginAt', data.last_login_at || '');
+        localStorage.setItem('adminNickname', data.nickname || username);  // 保存昵称
         initAuthState();
         hideElement('authModal');
         renderPending(); renderPendingStats(); renderOfficial(); renderCategory(); renderUser();
@@ -1223,25 +1314,90 @@ async function handleRegister() {
     const username = document.getElementById('regUsername').value.trim();
     const pwd = document.getElementById('regPassword').value.trim();
     const cpwd = document.getElementById('regConfirmPwd').value.trim();
+    
+    // 检查是否已登录
     if (!localStorage.getItem('token')) {
-        alert('请先登录管理员账号后再创建管理员');
+        alert('请先登录管理员账号后再创建新管理员');
         switchModal('login');
         return;
     }
+    
     let hasErr = false;
     if (!username) { showTip('tip_regUsername', '请填写账号'); hasErr = true; }
     if (!pwd) { showTip('tip_regPassword', '请填写密码'); hasErr = true; }
+    if (pwd.length < 6) { showTip('tip_regPassword', '密码长度不能少于6位'); hasErr = true; }
     if (pwd !== cpwd) { showTip('tip_regConfirmPwd', '两次密码不一致'); hasErr = true; }
     if (hasErr) return;
+    
     try {
         await requestAdminApi('/', {
             method: 'POST',
             body: JSON.stringify({ username, password: pwd, nickname: username, role: 'manager' })
         });
+        
         await renderUser();
         alert('管理员创建成功');
         hideElement('authModal');
-    } catch (error) { alert(error.message || '管理员创建失败'); }
+        
+        // 清空注册表单
+        document.getElementById('regUsername').value = '';
+        document.getElementById('regPassword').value = '';
+        document.getElementById('regConfirmPwd').value = '';
+    } catch (error) { 
+        alert(error.message || '创建失败'); 
+    }
+}
+
+// 添加管理员弹窗相关函数
+function showAddAdminModal() {
+    // 清空表单
+    document.getElementById('addAdminUsername').value = '';
+    document.getElementById('addAdminNickname').value = '';
+    document.getElementById('addAdminPassword').value = '';
+    document.getElementById('addAdminConfirmPwd').value = '';
+    document.getElementById('addAdminRole').value = 'manager';
+    clearAddAdminTips();
+    showElement('addAdminModal');
+}
+
+function clearAddAdminTips() {
+    hideElement('tip_addAdminUsername');
+    hideElement('tip_addAdminPassword');
+    hideElement('tip_addAdminConfirmPwd');
+}
+
+async function handleAddAdmin() {
+    clearAddAdminTips();
+    const username = document.getElementById('addAdminUsername').value.trim();
+    const nickname = document.getElementById('addAdminNickname').value.trim();
+    const pwd = document.getElementById('addAdminPassword').value.trim();
+    const cpwd = document.getElementById('addAdminConfirmPwd').value.trim();
+    const role = document.getElementById('addAdminRole').value;
+    
+    let hasErr = false;
+    if (!username) { showTip('tip_addAdminUsername', '请填写账号'); hasErr = true; }
+    if (!pwd) { showTip('tip_addAdminPassword', '请填写密码'); hasErr = true; }
+    if (pwd.length < 6) { showTip('tip_addAdminPassword', '密码长度不能少于6位'); hasErr = true; }
+    if (pwd !== cpwd) { showTip('tip_addAdminConfirmPwd', '两次密码不一致'); hasErr = true; }
+    if (hasErr) return;
+    
+    try {
+        await requestAdminApi('/', {
+            method: 'POST',
+            body: JSON.stringify({ 
+                username, 
+                password: pwd, 
+                nickname: nickname || username, 
+                role 
+            })
+        });
+        
+        await renderUser();
+        alert('成员添加成功');
+        hideElement('addAdminModal');
+    } catch (error) { 
+        alert(error.message || '添加失败'); 
+    }
 }
 
 async function handleLogout() {
@@ -1265,6 +1421,11 @@ document.querySelectorAll('.nav-item').forEach(item => {
         const target = item.dataset.target;
         document.querySelectorAll('.content-module').forEach(m => m.classList.remove('active'));
         document.getElementById(target).classList.add('active');
+        
+        // 根据不同模块执行对应的渲染函数
+        if (target === 'profile-manage') {
+            renderProfile();
+        }
     });
 });
 
@@ -1911,4 +2072,127 @@ function clearSearchLogDateFilter() {
     hideElement('searchLogDateFilterModal');
     searchLogPage = 1;
     renderSearchLogs();
+}
+
+// 个人信息管理相关函数
+async function renderProfile() {
+    // 优先从localStorage获取信息
+    const loginUsername = localStorage.getItem('username');  // 登录账号
+    const role = localStorage.getItem('role');
+    const nickname = localStorage.getItem('adminNickname');  // 昵称
+    
+    // 显示localStorage中的数据
+    document.getElementById('profileUsername').value = loginUsername || '';  // 账号显示登录账号
+    document.getElementById('profileNickname').value = nickname || '';       // 昵称显示昵称
+    document.getElementById('profileRole').value = role === 'admin' ? '超级管理员' : '管理员';
+    
+    // 尝试从API获取最新信息
+    try {
+        const data = await requestAdminApi('/admins/me', {
+            method: 'GET'
+        });
+        
+        if (data && data.success) {
+            const admin = data.data;
+            document.getElementById('profileUsername').value = admin.username || loginUsername || '';
+            document.getElementById('profileNickname').value = admin.nickname || nickname || '';
+            document.getElementById('profileRole').value = admin.role === 'admin' ? '超级管理员' : '管理员';
+            
+            // 更新localStorage
+            localStorage.setItem('adminNickname', admin.nickname || '');
+        }
+    } catch (error) {
+        console.error('获取个人信息失败:', error);
+        // 保持localStorage中的值不变
+    }
+}
+
+async function changePassword() {
+    clearProfileTips();
+    const oldPassword = document.getElementById('oldPassword').value.trim();
+    const newPassword = document.getElementById('newPassword').value.trim();
+    const confirmPassword = document.getElementById('confirmPassword').value.trim();
+    
+    let hasErr = false;
+    if (!oldPassword) {
+        showTip('tip_oldPassword', '请输入原密码');
+        hasErr = true;
+    }
+    if (!newPassword) {
+        showTip('tip_newPassword', '请输入新密码');
+        hasErr = true;
+    } else if (newPassword.length < 6) {
+        showTip('tip_newPassword', '密码长度不能少于6位');
+        hasErr = true;
+    }
+    if (!confirmPassword) {
+        showTip('tip_confirmPassword', '请确认新密码');
+        hasErr = true;
+    } else if (newPassword !== confirmPassword) {
+        showTip('tip_confirmPassword', '两次输入的密码不一致');
+        hasErr = true;
+    }
+    
+    if (hasErr) return;
+    
+    try {
+        const response = await fetch(`${ADMIN_API_BASE}/password`, {
+            method: 'POST',
+            headers: {
+                'Content-Type': 'application/json',
+                'Authorization': `Bearer ${localStorage.getItem('token')}`
+            },
+            body: JSON.stringify({
+                old_password: oldPassword,
+                new_password: newPassword
+            })
+        });
+        const data = await response.json().catch(() => null);
+        
+        if (response.ok && data?.success === true) {
+            alert('密码修改成功，请重新登录');
+            handleLogout();
+        } else {
+            showTip('tip_oldPassword', data?.message || '修改失败，请检查原密码是否正确');
+        }
+    } catch (error) {
+        console.error('修改密码失败:', error);
+        showTip('tip_oldPassword', '修改失败，请稍后重试');
+    }
+}
+
+function confirmDeleteAccount() {
+    if (!confirm('确定要注销账号吗？此操作不可撤销！')) {
+        return;
+    }
+    
+    if (!confirm('再次确认：注销后将永久删除您的账户，所有数据将无法恢复！')) {
+        return;
+    }
+    
+    deleteAccount();
+}
+
+async function deleteAccount() {
+    try {
+        const data = await requestAdminApi('/admins/me', {
+            method: 'DELETE'
+        });
+        
+        if (data && data.success) {
+            alert('账号已成功注销');
+            handleLogout();
+        } else {
+            alert(data.message || '注销失败');
+        }
+    } catch (error) {
+        console.error('注销账号失败:', error);
+        alert('注销失败，请稍后重试');
+    }
+}
+
+function clearProfileTips() {
+    document.getElementById('tip_oldPassword').classList.add('d-none');
+    document.getElementById('tip_newPassword').classList.add('d-none');
+    document.getElementById('tip_confirmPassword').classList.add('d-none');
 }

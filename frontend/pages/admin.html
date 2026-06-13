@@ -36,7 +36,7 @@ Copyright (C) 2026 书途视界 All Rights Reserved.
 @Notes   : 数据存储于localStorage，支持多管理员账号管理
 -->
 <div class="modal-overlay hidden" id="authModal">
-    <div class="modal-box" id="loginBox">
+    <div class="modal-box hidden" id="loginBox">
         <div class="modal-title">管理员登录</div>
         <div class="mb-3">
             <label>账号 <span style="color:red">*</span></label>
@@ -74,6 +74,45 @@ Copyright (C) 2026 书途视界 All Rights Reserved.
         <div class="modal-switch">
             已有账号？<a href="javascript:switchModal('login')">去登录</a>
         </div>
+    </div>
+</div>
+
+<!--
+@Section : 添加管理员弹窗
+@Usage   : 在管理员管理页面添加新成员
+@Notes   : 需要先登录才能使用
+-->
+<div class="modal-overlay hidden" id="addAdminModal">
+    <div class="modal-box">
+        <div class="modal-title">添加成员</div>
+        <div class="mb-3">
+            <label>账号 <span style="color:red">*</span></label>
+            <input type="text" class="form-control" id="addAdminUsername" placeholder="请设置管理员账号">
+            <div class="text-danger small mt-1 d-none" id="tip_addAdminUsername"></div>
+        </div>
+        <div class="mb-3">
+            <label>昵称</label>
+            <input type="text" class="form-control" id="addAdminNickname" placeholder="请设置昵称">
+        </div>
+        <div class="mb-3">
+            <label>密码 <span style="color:red">*</span></label>
+            <input type="password" class="form-control" id="addAdminPassword" placeholder="请设置密码（至少6位）">
+            <div class="text-danger small mt-1 d-none" id="tip_addAdminPassword"></div>
+        </div>
+        <div class="mb-3">
+            <label>确认密码 <span style="color:red">*</span></label>
+            <input type="password" class="form-control" id="addAdminConfirmPwd" placeholder="请再次输入密码">
+            <div class="text-danger small mt-1 d-none" id="tip_addAdminConfirmPwd"></div>
+        </div>
+        <div class="mb-3">
+            <label>角色 <span style="color:red">*</span></label>
+            <select class="form-control" id="addAdminRole">
+                <option value="manager">管理员</option>
+                <option value="admin">超级管理员</option>
+            </select>
+        </div>
+        <button class="btn btn-success modal-btn" onclick="handleAddAdmin()">确认添加</button>
+        <button class="btn btn-secondary modal-btn" onclick="hideElement('addAdminModal')">取消</button>
     </div>
 </div>
 
@@ -308,7 +347,8 @@ Copyright (C) 2026 书途视界 All Rights Reserved.
             <li class="nav-item" data-target="category-manage">图书分类管理</li>
             <li class="nav-item" data-target="device-manage">设备标识管理</li>
             <li class="nav-item" data-target="search-logs">搜索日志管理</li>
-            <li class="nav-item" data-target="permission-manage">用户权限管理</li>
+            <li class="nav-item" data-target="admin-manage">管理员管理</li>
+            <li class="nav-item" data-target="profile-manage">个人信息管理</li>
             <li class="nav-item" data-target="system-setting">系统设置</li>
         </ul>
     </div>
@@ -351,7 +391,7 @@ Copyright (C) 2026 书途视界 All Rights Reserved.
                 <button class="btn btn-danger" type="button" onclick="batchDeletePending()">批量删除</button>
             </div>
             <div class="empty-tip mb-3" id="pendingStatsBox">待审核：- / 已通过：- / 已驳回：- / 总计：-</div>
-            <div class="table-responsive">
+            <div class="table-responsive wide-table-container">
                 <table class="table table-hover table-bordered" id="pendingTable">
                     <thead class="table-light">
                         <tr>
@@ -359,10 +399,16 @@ Copyright (C) 2026 书途视界 All Rights Reserved.
                             <th>封面</th>
                             <th onclick="sortPending('id')" data-sort-pending="id" class="sortable-th">图书ID <span class="sort-icon">↕</span></th>
                             <th>图书名称</th>
+                            <th>ISBN</th>
                             <th>作者</th>
-                            <th onclick="sortPending('publisher')" data-sort-pending="publisher" class="sortable-th">出版社 <span class="sort-icon">↕</span></th>
+                            <th>出版社</th>
+                            <th>出版日期</th>
+                            <th>分类</th>
+                            <th>简介</th>
+                            <th>驳回原因</th>
                             <th class="filterable-th" onclick="showStatusFilterPopup(event)">状态 <span class="filter-icon">▾</span></th>
-                            <th class="date-filter-th" onclick="showDateFilterPopup(event)">提交时间 <span class="date-icon">📅</span></th>
+                            <th>提交时间</th>
+                            <th>更新时间</th>
                             <th>操作</th>
                         </tr>
                     </thead>
@@ -388,17 +434,22 @@ Copyright (C) 2026 书途视界 All Rights Reserved.
             <div class="action-bar">
                 <button class="btn btn-primary" type="button" onclick="openCreateBookModal()">新增图书</button>
             </div>
-            <div class="table-responsive">
+            <div class="table-responsive wide-table-container">
                 <table class="table table-hover table-bordered" id="officialTable">
                     <thead class="table-light">
                         <tr>
                             <th>封面</th>
                             <th onclick="sortOfficial('id')" data-sort-official="id" class="sortable-th">图书ID <span class="sort-icon">↕</span></th>
                             <th>图书名称</th>
+                            <th>ISBN</th>
                             <th>作者</th>
                             <th onclick="sortOfficial('publisher')" data-sort-official="publisher" class="sortable-th">出版社 <span class="sort-icon">↕</span></th>
+                            <th>出版日期</th>
+                            <th>分类</th>
                             <th>库存</th>
                             <th class="date-filter-th" onclick="showOfficialDateFilterPopup(event)">入库时间 <span class="date-icon">📅</span></th>
+                            <th>更新时间</th>
+                            <th>简介</th>
                             <th>操作</th>
                         </tr>
                     </thead>
@@ -444,13 +495,16 @@ Copyright (C) 2026 书途视界 All Rights Reserved.
     </div>
 
     <!--
-    @Section : 用户权限管理模块
+    @Section : 管理员管理模块
     @Usage   : 展示管理员用户，提供权限编辑功能
     @Notes   : 注册新用户后自动同步列表，支持角色分级
     -->
-    <div class="content-module" id="permission-manage">
+    <div class="content-module" id="admin-manage">
         <div class="content-card">
-            <div class="card-title">用户权限管理</div>
+            <div class="card-title">管理员管理</div>
+            <div style="margin-bottom: 16px;">
+                <button class="btn btn-primary hidden" id="addAdminBtn" onclick="showAddAdminModal()">添加成员</button>
+            </div>
             <div class="table-responsive">
                 <table class="table table-hover table-bordered" id="userTable">
                     <thead class="table-light">
@@ -526,6 +580,60 @@ Copyright (C) 2026 书途视界 All Rights Reserved.
             </div>
             <!-- 搜索日志分页容器 -->
             <div id="searchLogPagination" class="mt-3"></div>
+        </div>
+    </div>
+
+    <!--
+    @Section : 个人信息管理模块
+    @Usage   : 管理当前登录管理员的个人信息，支持密码修改和账号注销
+    @Notes   : 仅显示当前登录用户的信息
+    -->
+    <div class="content-module" id="profile-manage">
+        <div class="content-card">
+            <div class="card-title">个人信息管理</div>
+            <div class="profile-container">
+                <div class="profile-section">
+                    <h4>基本信息</h4>
+                    <div class="form-group">
+                        <label>账号</label>
+                        <input type="text" class="form-control" id="profileUsername" readonly>
+                    </div>
+                    <div class="form-group">
+                        <label>昵称</label>
+                        <input type="text" class="form-control" id="profileNickname">
+                    </div>
+                    <div class="form-group">
+                        <label>角色</label>
+                        <input type="text" class="form-control" id="profileRole" readonly>
+                    </div>
+                </div>
+                
+                <div class="profile-section">
+                    <h4>修改密码</h4>
+                    <div class="form-group">
+                        <label>原密码 <span style="color:red">*</span></label>
+                        <input type="password" class="form-control" id="oldPassword" placeholder="请输入原密码">
+                        <div class="text-danger small mt-1 d-none" id="tip_oldPassword"></div>
+                    </div>
+                    <div class="form-group">
+                        <label>新密码 <span style="color:red">*</span></label>
+                        <input type="password" class="form-control" id="newPassword" placeholder="请输入新密码">
+                        <div class="text-danger small mt-1 d-none" id="tip_newPassword"></div>
+                    </div>
+                    <div class="form-group">
+                        <label>确认密码 <span style="color:red">*</span></label>
+                        <input type="password" class="form-control" id="confirmPassword" placeholder="请再次输入新密码">
+                        <div class="text-danger small mt-1 d-none" id="tip_confirmPassword"></div>
+                    </div>
+                    <button class="btn btn-primary mt-3" onclick="changePassword()">修改密码</button>
+                </div>
+                
+                <div class="profile-section danger-section">
+                    <h4>账号安全</h4>
+                    <p class="text-danger">警告：注销账号将永久删除您的账户，此操作不可撤销！</p>
+                    <button class="btn btn-danger mt-3" onclick="confirmDeleteAccount()">注销账号</button>
+                </div>
+            </div>
         </div>
     </div>
 

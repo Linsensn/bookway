@@ -15,7 +15,7 @@ from typing import Optional
 
 from models.admin import Admin
 from schemas.admin import AdminCreateRequest, AdminUpdateRequest
-from utils.security import get_password_hash
+from utils.security import get_password_hash, verify_password
 
 def get_admin_by_id(db: Session, admin_id: int) -> Optional[Admin]:
     """
@@ -184,3 +184,27 @@ def update_last_login(db: Session, admin: Admin, ip: str) -> Admin:
     db.commit()
     db.refresh(admin)
     return admin
+
+def change_admin_password(db: Session, admin: Admin, old_password: str, new_password: str) -> bool:
+    """
+    修改管理员密码
+    
+    Args:
+        db (Session): 数据库会话
+        admin (Admin): 要修改密码的管理员对象
+        old_password (str): 原密码
+        new_password (str): 新密码
+
+    Returns:
+        bool: 修改成功返回True，原密码错误返回False
+    
+    Raises:
+        CustomAPIException: 当更新失败时抛出
+    """
+    if not verify_password(old_password, admin.password_hash):
+        return False
+    
+    admin.password_hash = get_password_hash(new_password)
+    db.commit()
+    db.refresh(admin)
+    return True
