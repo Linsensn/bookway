@@ -110,7 +110,7 @@ export function initArrow(video) {
     arrowHead.style.cssText = `
         position: fixed; left: -100px; top: -100px; width:0; height:0;
         border-left:18px solid transparent; border-right:18px solid transparent; border-bottom:40px solid #ff3366;
-        transform:translate(-50%,-50%); z-index:9999; pointer-events:none;
+        transform:translate(-50%,-50%); z-index:1200; pointer-events:none;
         filter:drop-shadow(0 0 8px #ff3366); will-change:left,top; display:none;
     `;
     document.body.appendChild(arrowHead);
@@ -119,7 +119,7 @@ export function initArrow(video) {
     arrowShaft.id = 'arrow-shaft';
     arrowShaft.style.cssText = `
         position:fixed; left:-100px; top:-100px; width:5px; height:35px; background:#ff3366;
-        transform:translate(-50%,15px); z-index:9998; pointer-events:none; border-radius:2px;
+        transform:translate(-50%,15px); z-index:1199; pointer-events:none; border-radius:2px;
         will-change:left,top; display:none;
     `;
     document.body.appendChild(arrowShaft);

@@ -13,6 +13,7 @@ import {
     startApiPolling,
     stopApiPolling,
     getLatestBooks,
+    getLatestResultFrameBlob,
     getRecognitionHistory,
     clearRecognitionHistory,
     saveRecognitionSnapshot
@@ -27,9 +28,12 @@ const landscapeHint = document.getElementById('landscapeHint');
 const connectionState = document.getElementById('connectionState');
 const searchSheet = document.getElementById('searchSheet');
 const searchInput = document.getElementById('searchInput');
+const llmCorrectionToggle = document.getElementById('llmCorrectionToggle');
 const targetWidget = document.getElementById('targetWidget');
 const targetTitleEl = document.getElementById('targetTitle');
 const targetStateEl = document.getElementById('targetState');
+const targetRecommendation = document.getElementById('targetRecommendation');
+const targetRecommendationText = document.getElementById('targetRecommendationText');
 const quickResults = document.getElementById('quickResults');
 const arGuide = document.getElementById('arGuide');
 const arErrorModal = document.getElementById('arErrorModal');
@@ -42,6 +46,24 @@ let detectActive = false;
 let pendingStatusTimer = null;
 let latestBooks = [];
 let targetTitle = '';
+let lastRecommendation = '';
+let detectionPausedForSearch = false;
+
+function getRecognitionOptions() {
+    const enableAi = llmCorrectionToggle?.checked !== false;
+    return {
+        isActive: true,
+        targetBook: targetTitle,
+        enableLlmCorrection: enableAi,
+        enableLlmRecommendation: enableAi
+    };
+}
+
+function updateTargetRecommendation(text = '') {
+    if (!targetRecommendation || !targetRecommendationText) return;
+    targetRecommendationText.textContent = text;
+    targetRecommendation.hidden = !text;
+}
 
 function hideArError() {
     arErrorModal?.classList.remove('is-open');
@@ -69,9 +91,7 @@ function normalizeText(value) {
 }
 
 function isSearchingBook(book) {
-    const target = normalizeText(targetTitle);
-    if (!target) return false;
-    return normalizeText(`${book?.title || ''}${book?.author || ''}`).includes(target);
+    return book?.is_target === true;
 }
 
 function getCompletedBooks() {
@@ -178,12 +198,13 @@ async function startDetection() {
     if (!cameraReady) return;
 
     initArrow(video);
-    startApiPolling();
+    startApiPolling(getRecognitionOptions());
     updateTargetWidget('寻找中');
 }
 
 function stopDetection() {
     detectActive = false;
+    detectionPausedForSearch = false;
     checkOrientation();
     stopApiPolling();
     clearAllBookBoxes();
@@ -194,29 +215,49 @@ function stopDetection() {
 
 function openSearchSheet() {
     closeGuide();
+    if (detectActive && !detectionPausedForSearch) {
+        stopApiPolling();
+        clearAllBookBoxes();
+        updateTargetRecommendation();
+        detectionPausedForSearch = true;
+        statusDiv.textContent = '已暂停';
+        debugDiv.textContent = '关闭搜索窗口后继续识别';
+    }
     searchSheet.classList.add('is-open');
     renderQuickResults();
     window.setTimeout(() => searchInput?.focus(), 50);
 }
 
-function closeSearchSheet() {
+function closeSearchSheet(resumeDetection = true) {
     searchSheet.classList.remove('is-open');
+    if (resumeDetection && detectionPausedForSearch && detectActive && targetTitle) {
+        detectionPausedForSearch = false;
+        initArrow(video);
+        startApiPolling(getRecognitionOptions());
+        statusDiv.textContent = '检测中';
+        debugDiv.textContent = `正在寻找：${targetTitle}`;
+    }
 }
 
 async function applySearchTarget() {
     const nextTarget = searchInput.value.trim();
     if (!nextTarget) return;
 
+    const targetChanged = normalizeText(nextTarget) !== normalizeText(targetTitle);
+    if (targetChanged) {
+        lastRecommendation = '';
+        updateTargetRecommendation();
+    }
     targetTitle = nextTarget;
     setSearchTarget(targetTitle);
-    closeSearchSheet();
+    closeSearchSheet(false);
     updateTargetWidget('准备识别');
     debugDiv.textContent = `正在寻找：${targetTitle}`;
 
     if (detectActive) {
-        stopApiPolling();
-        clearAllBookBoxes(true);
-        startApiPolling();
+        detectionPausedForSearch = false;
+        initArrow(video);
+        startApiPolling(getRecognitionOptions());
     } else {
         await startDetection();
     }
@@ -227,6 +268,9 @@ function clearTarget() {
     searchInput.value = '';
     setSearchTarget('');
     latestBooks = [];
+    lastRecommendation = '';
+    detectionPausedForSearch = false;
+    updateTargetRecommendation();
     updateTargetWidget('待搜索');
     stopDetection();
 }
@@ -246,6 +290,15 @@ function bindTestButtons() {
 
 function formatPercent(value) {
     return `${Math.round((value || 0) * 100)}%`;
+}
+
+function getSearchLevelLabel(level) {
+    return {
+        SQL: '精确检索',
+        Levenshtein: '模糊检索',
+        LLM: 'LLM 纠错',
+        PRIMARY: 'OCR 原始结果'
+    }[level] || level || '未知来源';
 }
 
 function drawSnapshotBox(ctx, book, canvasWidth, canvasHeight) {
@@ -270,24 +323,61 @@ function drawSnapshotBox(ctx, book, canvasWidth, canvasHeight) {
     ctx.fillText(label, x + 8, Math.max(20, y - 8));
 }
 
-function captureCurrentScene() {
-    if (!video.videoWidth || !video.videoHeight) return '';
+function loadBlobImage(blob) {
+    return new Promise((resolve, reject) => {
+        const image = new Image();
+        const objectUrl = URL.createObjectURL(blob);
+        image.onload = () => {
+            URL.revokeObjectURL(objectUrl);
+            resolve(image);
+        };
+        image.onerror = () => {
+            URL.revokeObjectURL(objectUrl);
+            reject(new Error('识别帧读取失败'));
+        };
+        image.src = objectUrl;
+    });
+}
+
+async function captureCurrentScene(books) {
+    const resultFrame = getLatestResultFrameBlob();
+    if (!resultFrame && (!video.videoWidth || !video.videoHeight)) return '';
+
+    let source = video;
+    let sourceWidth = video.videoWidth;
+    let sourceHeight = video.videoHeight;
+
+    if (resultFrame) {
+        source = typeof createImageBitmap === 'function'
+            ? await createImageBitmap(resultFrame)
+            : await loadBlobImage(resultFrame);
+        sourceWidth = source.width || source.naturalWidth;
+        sourceHeight = source.height || source.naturalHeight;
+    }
 
     const maxLongSide = 960;
-    const scale = Math.min(1, maxLongSide / Math.max(video.videoWidth, video.videoHeight));
+    const scale = Math.min(1, maxLongSide / Math.max(sourceWidth, sourceHeight));
     const canvas = document.createElement('canvas');
-    canvas.width = Math.round(video.videoWidth * scale);
-    canvas.height = Math.round(video.videoHeight * scale);
+    canvas.width = Math.round(sourceWidth * scale);
+    canvas.height = Math.round(sourceHeight * scale);
 
     const ctx = canvas.getContext('2d');
-    ctx.drawImage(video, 0, 0, canvas.width, canvas.height);
-    latestBooks.forEach(book => drawSnapshotBox(ctx, book, canvas.width, canvas.height));
+    ctx.drawImage(source, 0, 0, canvas.width, canvas.height);
+    books.forEach(book => drawSnapshotBox(ctx, book, canvas.width, canvas.height));
+    if (source !== video && typeof source.close === 'function') source.close();
 
     return canvas.toDataURL('image/jpeg', 0.72);
 }
 
 async function saveCurrentRecord() {
     latestBooks = getLatestBooks();
+    if (lastRecommendation) {
+        latestBooks = latestBooks.map(book => (
+            isSearchingBook(book) && !book.recommendation
+                ? { ...book, recommendation: lastRecommendation }
+                : book
+        ));
+    }
     const completedBooks = latestBooks.filter(book => book.title && book.title !== '识别中');
     if (!completedBooks.length) {
         debugDiv.textContent = '暂无可保存结果';
@@ -295,7 +385,15 @@ async function saveCurrentRecord() {
         return;
     }
 
-    saveRecognitionSnapshot(latestBooks, captureCurrentScene(), targetTitle);
+    const booksToSave = latestBooks.map(book => ({ ...book }));
+    let snapshot = '';
+    try {
+        snapshot = await captureCurrentScene(booksToSave);
+    } catch (error) {
+        showArError('保存失败', '无法读取本次识别对应的画面。', error.message || '请稍后重试。');
+        return;
+    }
+    saveRecognitionSnapshot(booksToSave, snapshot, targetTitle);
     debugDiv.textContent = '已保存';
     setTemporaryStatus('已保存');
     await switchView('history');
@@ -338,8 +436,15 @@ function renderHistory() {
             ${item.snapshot ? `<img src="${item.snapshot}" alt="保存的识别画面">` : ''}
             <h3>${escapeHtml(item.target_title || '识别记录')}</h3>
             <p>${escapeHtml(new Date(item.created_at).toLocaleString())} · ${item.total || 0} 本</p>
-            <div class="history-books">
-                ${(item.books || []).map(book => `<span>${escapeHtml(book.title || '未知书名')}</span>`).join('')}
+            <div class="saved-books">
+                ${(item.books || []).map(book => `
+                    <div class="saved-book${book.is_target ? ' is-target' : ''}">
+                        <strong>${escapeHtml(book.title || '未知书名')}</strong>
+                        <span>${escapeHtml(book.author || '作者未知')} · ${escapeHtml(getSearchLevelLabel(book.search_level))}</span>
+                        <span>OCR ${formatPercent(book.ocr_confidence)} · 相似度 ${formatPercent(book.title_similarity)}</span>
+                        ${book.recommendation ? `<p>${escapeHtml(book.recommendation)}</p>` : ''}
+                    </div>
+                `).join('')}
             </div>
         </article>
     `).join('');
@@ -436,14 +541,28 @@ function bindRecognitionEvents() {
             const matches = latestBooks.filter(isSearchingBook);
 
             if (matches.length) {
-                const best = matches[0];
+                const best = matches.find(book => book.recommendation) || matches[0];
                 const suffix = matches.length > 1 ? `，共 ${matches.length} 本` : '';
                 updateTargetWidget(`已找到 ${formatPercent(best.ocr_confidence)}${suffix}`);
                 debugDiv.textContent = `找到：${best.title}${suffix}`;
+                if (best.recommendation || lastRecommendation) {
+                    if (best.recommendation) lastRecommendation = best.recommendation;
+                    updateTargetRecommendation(lastRecommendation);
+                } else if (best.recommendation_status === 'generating') {
+                    updateTargetRecommendation('AI 正在生成推荐...');
+                } else if (best.recommendation_status === 'disabled') {
+                    updateTargetRecommendation('AI 推荐未启用，请先配置大模型服务。');
+                } else if (best.recommendation_status === 'error') {
+                    updateTargetRecommendation('AI 推荐暂时不可用，请稍后重试。');
+                } else {
+                    updateTargetRecommendation();
+                }
             } else if (targetTitle && detail.type !== 'empty') {
                 updateTargetWidget('寻找中');
+                if (!lastRecommendation) updateTargetRecommendation();
             } else if (detail.type === 'empty') {
                 updateTargetWidget(targetTitle ? '未发现书脊' : '待搜索');
+                if (!lastRecommendation) updateTargetRecommendation();
             }
 
             updateProfile();

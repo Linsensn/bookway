@@ -14,7 +14,7 @@ import { stopArrowAnimation } from './arrow.js'
 
 export const API_CONFIG = {
     url: '/api/v1/cv/websocket/recognize/cpu',
-    interval: 220,
+    interval: 60,
     historyKey: 'bookway_cpu_ws_history',
     maxHistory: 12
 };
@@ -26,6 +26,17 @@ let active = false;
 let sending = false;
 let currentBooks = [];
 let latestBooks = [];
+let emptyFrameTimer = null;
+let pendingFrameBlob = null;
+let latestResultFrameBlob = null;
+const bookStateById = new Map();
+const recommendationByTitle = new Map();
+let connectionOptions = {
+    isActive: true,
+    targetBook: '',
+    enableLlmCorrection: true,
+    enableLlmRecommendation: true
+};
 
 const deviceId = getDeviceId();
 
@@ -39,6 +50,10 @@ function getWsUrl() {
     const url = new URL(API_CONFIG.url, window.location.href);
     url.protocol = protocol;
     url.searchParams.set('device_id', deviceId);
+    url.searchParams.set('is_active', String(connectionOptions.isActive));
+    url.searchParams.set('target_book', connectionOptions.targetBook);
+    url.searchParams.set('enable_llm_correction', String(connectionOptions.enableLlmCorrection));
+    url.searchParams.set('enable_llm_recommendation', String(connectionOptions.enableLlmRecommendation));
     return url.toString();
 }
 
@@ -76,9 +91,13 @@ export function saveRecognitionSnapshot(books, snapshot, targetTitle = '') {
             book_id: book.book_id,
             title: book.title,
             author: book.author,
+            cover_url: book.cover_url,
+            recommendation: book.recommendation,
             yolo_confidence: book.yolo_confidence,
             ocr_confidence: book.ocr_confidence,
-            search_level: book.search_level
+            search_level: book.search_level,
+            title_similarity: book.title_similarity,
+            is_target: book.is_target
         }))
     });
     writeHistory(history);
@@ -91,19 +110,27 @@ function scheduleNextFrame() {
 }
 
 function buildYoloBook(box) {
+    const previous = box.content_changed ? {} : (bookStateById.get(box.book_id) || {});
+    const rememberedRecommendation = previous.recommendation
+        || recommendationByTitle.get(previous.title)
+        || '';
     return {
+        ...previous,
         book_id: box.book_id,
-        title: '识别中',
-        author: '待检索',
-        cover_url: '',
-        recommendation: '',
+        title: previous.title || '识别中',
+        author: previous.author || '待检索',
+        cover_url: previous.cover_url || '',
+        recommendation: rememberedRecommendation,
+        recommendation_status: previous.recommendation_status || 'idle',
         normalized_x: box.normalized_x,
         normalized_y: box.normalized_y,
         normalized_w: box.normalized_w,
         normalized_h: box.normalized_h,
         yolo_confidence: box.yolo_confidence || 0,
-        ocr_confidence: 0,
-        search_level: 1
+        ocr_confidence: previous.ocr_confidence || 0,
+        search_level: previous.search_level || 'PRIMARY',
+        title_similarity: previous.title_similarity || 0,
+        is_target: previous.is_target === true
     };
 }
 
@@ -111,11 +138,24 @@ function mergeProcessingEvent(payload) {
     const idx = currentBooks.findIndex(book => book.book_id === payload.book_id);
     if (idx === -1) return;
 
+    const previous = currentBooks[idx];
+    const incoming = payload.data || {};
+    const recommendation = incoming.recommendation
+        || previous.recommendation
+        || recommendationByTitle.get(incoming.title)
+        || '';
+
     currentBooks[idx] = {
         ...currentBooks[idx],
-        ...(payload.data || {}),
+        ...incoming,
+        recommendation,
+        is_target: incoming.is_target === true,
         book_id: payload.book_id
     };
+    bookStateById.set(payload.book_id, { ...currentBooks[idx] });
+    if (currentBooks[idx].title && recommendation) {
+        recommendationByTitle.set(currentBooks[idx].title, recommendation);
+    }
     latestBooks = [...currentBooks];
 }
 
@@ -124,18 +164,25 @@ function handleServerEvent(payload) {
 
     if (eventName === 'empty') {
         sending = false;
-        currentBooks = [];
-        latestBooks = [];
-        drawBookList([]);
         setText('status', '检测中');
         setText('debug', payload.msg || '未检测到书脊');
-        emitRecognitionEvent({ type: 'empty', books: [] });
+        clearTimeout(emptyFrameTimer);
+        emptyFrameTimer = setTimeout(() => {
+            currentBooks = [];
+            latestBooks = [];
+            drawBookList([]);
+            emitRecognitionEvent({ type: 'empty', books: [] });
+        }, 900);
         scheduleNextFrame();
         return;
     }
 
     if (eventName === 'yolo_done') {
+        clearTimeout(emptyFrameTimer);
+        emptyFrameTimer = null;
+        latestResultFrameBlob = pendingFrameBlob;
         currentBooks = (payload.data || []).map(buildYoloBook);
+        currentBooks.forEach(book => bookStateById.set(book.book_id, { ...book }));
         latestBooks = [...currentBooks];
         drawBookList(latestBooks);
         setText('status', '已定位');
@@ -180,17 +227,20 @@ function connectSocket() {
         return;
     }
 
-    socket = new WebSocket(getWsUrl());
-    socket.binaryType = 'arraybuffer';
+    const currentSocket = new WebSocket(getWsUrl());
+    socket = currentSocket;
+    currentSocket.binaryType = 'arraybuffer';
 
-    socket.addEventListener('open', () => {
+    currentSocket.addEventListener('open', () => {
+        if (socket !== currentSocket || !active) return;
         setText('status', '检测中');
         setText('debug', '已连接');
         emitRecognitionEvent({ type: 'connection', connected: true });
         scheduleNextFrame();
     });
 
-    socket.addEventListener('message', event => {
+    currentSocket.addEventListener('message', event => {
+        if (socket !== currentSocket || !active) return;
         try {
             handleServerEvent(JSON.parse(event.data));
         } catch (error) {
@@ -199,7 +249,9 @@ function connectSocket() {
         }
     });
 
-    socket.addEventListener('close', () => {
+    currentSocket.addEventListener('close', () => {
+        if (socket !== currentSocket) return;
+        socket = null;
         emitRecognitionEvent({ type: 'connection', connected: false });
         if (!active) return;
         setText('status', '重连');
@@ -207,7 +259,8 @@ function connectSocket() {
         reconnectTimer = setTimeout(connectSocket, 1200);
     });
 
-    socket.addEventListener('error', () => {
+    currentSocket.addEventListener('error', () => {
+        if (socket !== currentSocket || !active) return;
         setText('status', '连接异常');
         setText('debug', '连接错误');
     });
@@ -231,6 +284,7 @@ export async function sendFrame() {
     try {
         sending = true;
         const blob = await captureImage(video);
+        pendingFrameBlob = blob;
         socket.send(await blob.arrayBuffer());
     } catch (error) {
         sending = false;
@@ -240,12 +294,22 @@ export async function sendFrame() {
     }
 }
 
-export function startApiPolling() {
+export function startApiPolling(options = {}) {
     stopApiPolling();
+    connectionOptions = {
+        ...connectionOptions,
+        ...options
+    };
     active = true;
     sending = false;
     currentBooks = [];
     latestBooks = [];
+    pendingFrameBlob = null;
+    latestResultFrameBlob = null;
+    bookStateById.clear();
+    recommendationByTitle.clear();
+    pendingFrameBlob = null;
+    latestResultFrameBlob = null;
     connectSocket();
 }
 
@@ -254,17 +318,26 @@ export function stopApiPolling() {
     sending = false;
     clearTimeout(frameTimer);
     clearTimeout(reconnectTimer);
+    clearTimeout(emptyFrameTimer);
     frameTimer = null;
     reconnectTimer = null;
+    emptyFrameTimer = null;
+    bookStateById.clear();
+    recommendationByTitle.clear();
     if (socket) {
-        socket.close();
+        const closingSocket = socket;
         socket = null;
+        closingSocket.close();
     }
     stopArrowAnimation();
 }
 
 export function getLatestBooks() {
     return [...latestBooks];
+}
+
+export function getLatestResultFrameBlob() {
+    return latestResultFrameBlob;
 }
 
 export function getRecognitionHistory() {

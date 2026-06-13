@@ -46,6 +46,11 @@ Copyright (C) 2026 书途视界 All Rights Reserved.
             <div class="debug-text" id="debug">待搜索</div>
         </div>
 
+        <aside class="target-recommendation" id="targetRecommendation" hidden>
+            <strong>AI 推荐</strong>
+            <p id="targetRecommendationText"></p>
+        </aside>
+
         <div class="ar-actions">
             <button class="floating-search-btn" id="openSearchBtn" type="button">搜索</button>
             <button id="saveBtn" class="save" type="button">保存</button>
@@ -111,6 +116,10 @@ Copyright (C) 2026 书途视界 All Rights Reserved.
             <input id="searchInput" type="search" placeholder="输入要寻找的书名">
             <button id="startSearchBtn" type="button">开始</button>
         </div>
+        <label class="search-option" for="llmCorrectionToggle">
+            <input id="llmCorrectionToggle" type="checkbox" checked>
+            <span>启用 AI 纠错与推荐</span>
+        </label>
         <div class="quick-results" id="quickResults"></div>
     </div>
 </div>
@@ -123,6 +132,7 @@ Copyright (C) 2026 书途视界 All Rights Reserved.
             <li>提交书名后才会打开摄像头，并开始实时识别书架。</li>
             <li>请横屏拍摄，让一个书架尽量完整进入画面。</li>
             <li>绿色框表示识别到的书，黄色框表示匹配到搜索目标。</li>
+            <li>开启 AI 增强后，系统会纠正难以匹配的 OCR 文本，并在找到目标书后生成推荐语。</li>
             <li>点击“保存”会保存当前画面截图和本次识别结果，并跳转到记录页。</li>
             <li>记录页只展示你手动保存的内容。</li>
         </ul>
