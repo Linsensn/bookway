@@ -14,6 +14,7 @@ import { stopArrowAnimation } from './arrow.js'
 
 export const API_CONFIG = {
     url: '/api/v1/cv/websocket/recognize/cpu',
+    recommendationUrl: '/api/v1/llm/recommend',
     interval: 60,
     historyKey: 'bookway_cpu_ws_history',
     maxHistory: 12
@@ -35,7 +36,7 @@ let connectionOptions = {
     isActive: true,
     targetBook: '',
     enableLlmCorrection: true,
-    enableLlmRecommendation: true
+    enableLlmRecommendation: false
 };
 
 const deviceId = getDeviceId();
@@ -100,6 +101,45 @@ export function saveRecognitionSnapshot(books, snapshot, targetTitle = '') {
             is_target: book.is_target
         }))
     });
+    writeHistory(history);
+}
+
+export async function requestBookRecommendation(bookTitle, author = '未知') {
+    const formData = new FormData();
+    formData.append('book_title', bookTitle);
+    formData.append('author', author || '未知');
+
+    const response = await fetch(API_CONFIG.recommendationUrl, {
+        method: 'POST',
+        headers: {
+            'X-Device-ID': deviceId
+        },
+        body: formData
+    });
+
+    let payload;
+    try {
+        payload = await response.json();
+    } catch {
+        throw new Error('推荐服务返回了无法解析的数据');
+    }
+
+    if (!response.ok || payload.success === false) {
+        throw new Error(payload.message || '推荐服务暂时不可用');
+    }
+
+    const recommendation = payload.data?.recommendation?.trim();
+    if (!recommendation) throw new Error('暂未生成有效推荐语');
+    return recommendation;
+}
+
+export function saveBookRecommendation(recordId, bookIndex, recommendation) {
+    const history = readHistory();
+    const record = history.find(item => item.id === recordId);
+    const book = record?.books?.[bookIndex];
+    if (!book) return;
+
+    book.recommendation = recommendation;
     writeHistory(history);
 }
 

@@ -16,7 +16,9 @@ import {
     getLatestResultFrameBlob,
     getRecognitionHistory,
     clearRecognitionHistory,
-    saveRecognitionSnapshot
+    saveRecognitionSnapshot,
+    requestBookRecommendation,
+    saveBookRecommendation
 } from './utils/api.js'
 import { getDeviceId } from './utils/camera.js'
 import { setSearchTarget } from './utils/book.js'
@@ -32,8 +34,6 @@ const llmCorrectionToggle = document.getElementById('llmCorrectionToggle');
 const targetWidget = document.getElementById('targetWidget');
 const targetTitleEl = document.getElementById('targetTitle');
 const targetStateEl = document.getElementById('targetState');
-const targetRecommendation = document.getElementById('targetRecommendation');
-const targetRecommendationText = document.getElementById('targetRecommendationText');
 const quickResults = document.getElementById('quickResults');
 const arGuide = document.getElementById('arGuide');
 const arErrorModal = document.getElementById('arErrorModal');
@@ -46,8 +46,11 @@ let detectActive = false;
 let pendingStatusTimer = null;
 let latestBooks = [];
 let targetTitle = '';
-let lastRecommendation = '';
 let detectionPausedForSearch = false;
+const expandedHistoryRecords = new Set();
+const expandedRecommendationKeys = new Set();
+const pendingRecommendationKeys = new Set();
+const recommendationErrors = new Map();
 
 function getRecognitionOptions() {
     const enableAi = llmCorrectionToggle?.checked !== false;
@@ -55,14 +58,8 @@ function getRecognitionOptions() {
         isActive: true,
         targetBook: targetTitle,
         enableLlmCorrection: enableAi,
-        enableLlmRecommendation: enableAi
+        enableLlmRecommendation: false
     };
-}
-
-function updateTargetRecommendation(text = '') {
-    if (!targetRecommendation || !targetRecommendationText) return;
-    targetRecommendationText.textContent = text;
-    targetRecommendation.hidden = !text;
 }
 
 function hideArError() {
@@ -218,7 +215,6 @@ function openSearchSheet() {
     if (detectActive && !detectionPausedForSearch) {
         stopApiPolling();
         clearAllBookBoxes();
-        updateTargetRecommendation();
         detectionPausedForSearch = true;
         statusDiv.textContent = '已暂停';
         debugDiv.textContent = '关闭搜索窗口后继续识别';
@@ -243,11 +239,6 @@ async function applySearchTarget() {
     const nextTarget = searchInput.value.trim();
     if (!nextTarget) return;
 
-    const targetChanged = normalizeText(nextTarget) !== normalizeText(targetTitle);
-    if (targetChanged) {
-        lastRecommendation = '';
-        updateTargetRecommendation();
-    }
     targetTitle = nextTarget;
     setSearchTarget(targetTitle);
     closeSearchSheet(false);
@@ -268,9 +259,7 @@ function clearTarget() {
     searchInput.value = '';
     setSearchTarget('');
     latestBooks = [];
-    lastRecommendation = '';
     detectionPausedForSearch = false;
-    updateTargetRecommendation();
     updateTargetWidget('待搜索');
     stopDetection();
 }
@@ -371,13 +360,6 @@ async function captureCurrentScene(books) {
 
 async function saveCurrentRecord() {
     latestBooks = getLatestBooks();
-    if (lastRecommendation) {
-        latestBooks = latestBooks.map(book => (
-            isSearchingBook(book) && !book.recommendation
-                ? { ...book, recommendation: lastRecommendation }
-                : book
-        ));
-    }
     const completedBooks = latestBooks.filter(book => book.title && book.title !== '识别中');
     if (!completedBooks.length) {
         debugDiv.textContent = '暂无可保存结果';
@@ -431,24 +413,112 @@ function renderHistory() {
         return;
     }
 
-    container.innerHTML = history.map(item => `
+    container.innerHTML = history.map(item => {
+        const recordExpanded = expandedHistoryRecords.has(item.id);
+        const targetBook = (item.books || []).find(book => book.is_target === true);
+        const targetCoverUrl = targetBook?.cover_url || '';
+        return `
         <article class="history-card saved-record">
-            ${item.snapshot ? `<img src="${item.snapshot}" alt="保存的识别画面">` : ''}
-            <h3>${escapeHtml(item.target_title || '识别记录')}</h3>
-            <p>${escapeHtml(new Date(item.created_at).toLocaleString())} · ${item.total || 0} 本</p>
-            <div class="saved-books">
-                ${(item.books || []).map(book => `
+            ${item.snapshot ? `
+                <button class="saved-record__snapshot" type="button" data-record-id="${escapeHtml(item.id)}"
+                    aria-expanded="${recordExpanded}">
+                    <img src="${item.snapshot}" alt="保存的识别画面">
+                    <span>${recordExpanded ? '收起识别书籍' : `查看识别到的 ${item.total || 0} 本书`}</span>
+                </button>
+            ` : ''}
+            <div class="saved-record__summary">
+                <div class="saved-record__target-cover${targetCoverUrl ? ' has-cover' : ''}">
+                    ${targetCoverUrl ? `<img src="${escapeHtml(targetCoverUrl)}" alt="${escapeHtml(item.target_title || '目标书籍')}封面">` : ''}
+                    <span>暂无封面</span>
+                </div>
+                <div class="saved-record__meta">
+                    <span>目标书籍</span>
+                    <h3>${escapeHtml(item.target_title || '未设置目标')}</h3>
+                    <p>${escapeHtml(new Date(item.created_at).toLocaleString())} · ${item.total || 0} 本</p>
+                </div>
+            </div>
+            <div class="saved-books" ${recordExpanded ? '' : 'hidden'}>
+                ${(item.books || []).map((book, bookIndex) => {
+                    const recommendationKey = `${item.id}:${bookIndex}`;
+                    const recommendationExpanded = expandedRecommendationKeys.has(recommendationKey);
+                    const recommendationPending = pendingRecommendationKeys.has(recommendationKey);
+                    const recommendationError = recommendationErrors.get(recommendationKey);
+                    return `
                     <div class="saved-book${book.is_target ? ' is-target' : ''}">
-                        <strong>${escapeHtml(book.title || '未知书名')}</strong>
-                        <span>${escapeHtml(book.author || '作者未知')} · ${escapeHtml(getSearchLevelLabel(book.search_level))}</span>
-                        <span>OCR ${formatPercent(book.ocr_confidence)} · 相似度 ${formatPercent(book.title_similarity)}</span>
-                        ${book.recommendation ? `<p>${escapeHtml(book.recommendation)}</p>` : ''}
+                        <button class="saved-book__title" type="button" data-record-id="${escapeHtml(item.id)}"
+                            data-book-index="${bookIndex}" aria-expanded="${recommendationExpanded}">
+                            <strong>${escapeHtml(book.title || '未知书名')}</strong>
+                            <span>${recommendationExpanded ? '收起 AI 推荐' : '查看 AI 推荐'}</span>
+                        </button>
+                        <div class="saved-book__detail" ${recommendationExpanded ? '' : 'hidden'}>
+                            <span>${escapeHtml(book.author || '作者未知')} · ${escapeHtml(getSearchLevelLabel(book.search_level))}</span>
+                            <span>OCR ${formatPercent(book.ocr_confidence)} · 相似度 ${formatPercent(book.title_similarity)}</span>
+                            <p class="saved-book__recommendation${recommendationPending ? ' is-loading' : ''}">
+                                ${recommendationPending
+                                    ? 'AI 正在生成推荐语...'
+                                    : escapeHtml(book.recommendation || recommendationError || '点击书名后生成 AI 推荐语')}
+                            </p>
+                        </div>
                     </div>
-                `).join('')}
+                `}).join('')}
             </div>
         </article>
-    `).join('');
+    `}).join('');
+
+    container.querySelectorAll('.saved-record__target-cover img').forEach(image => {
+        image.addEventListener('error', () => {
+            image.parentElement?.classList.remove('has-cover');
+            image.remove();
+        }, { once: true });
+    });
     updateProfile();
+}
+
+async function handleHistoryClick(event) {
+    const snapshotButton = event.target.closest('.saved-record__snapshot');
+    if (snapshotButton) {
+        const recordId = snapshotButton.dataset.recordId;
+        if (expandedHistoryRecords.has(recordId)) expandedHistoryRecords.delete(recordId);
+        else expandedHistoryRecords.add(recordId);
+        renderHistory();
+        return;
+    }
+
+    const titleButton = event.target.closest('.saved-book__title');
+    if (!titleButton) return;
+
+    const recordId = titleButton.dataset.recordId;
+    const bookIndex = Number(titleButton.dataset.bookIndex);
+    const recommendationKey = `${recordId}:${bookIndex}`;
+    const record = getRecognitionHistory().find(item => item.id === recordId);
+    const book = record?.books?.[bookIndex];
+    if (!book?.title) return;
+
+    if (expandedRecommendationKeys.has(recommendationKey)) {
+        expandedRecommendationKeys.delete(recommendationKey);
+        renderHistory();
+        return;
+    }
+
+    expandedRecommendationKeys.add(recommendationKey);
+    if (book.recommendation || pendingRecommendationKeys.has(recommendationKey)) {
+        renderHistory();
+        return;
+    }
+
+    pendingRecommendationKeys.add(recommendationKey);
+    recommendationErrors.delete(recommendationKey);
+    renderHistory();
+    try {
+        const recommendation = await requestBookRecommendation(book.title, book.author);
+        saveBookRecommendation(recordId, bookIndex, recommendation);
+    } catch (error) {
+        recommendationErrors.set(recommendationKey, error.message || '生成失败，收起后可重新点击尝试');
+        showArError('推荐生成失败', `暂时无法生成《${book.title}》的推荐语。`, error.message || '请稍后重试。');
+    } finally {
+        pendingRecommendationKeys.delete(recommendationKey);
+        renderHistory();
+    }
 }
 
 function updateProfile() {
@@ -518,8 +588,13 @@ function bindSearch() {
 }
 
 function bindPanelActions() {
+    document.getElementById('historyList')?.addEventListener('click', handleHistoryClick);
     document.getElementById('refreshHistoryBtn')?.addEventListener('click', renderHistory);
     document.getElementById('clearHistoryBtn')?.addEventListener('click', () => {
+        expandedHistoryRecords.clear();
+        expandedRecommendationKeys.clear();
+        pendingRecommendationKeys.clear();
+        recommendationErrors.clear();
         clearRecognitionHistory();
         renderHistory();
         renderQuickResults();
@@ -541,28 +616,14 @@ function bindRecognitionEvents() {
             const matches = latestBooks.filter(isSearchingBook);
 
             if (matches.length) {
-                const best = matches.find(book => book.recommendation) || matches[0];
+                const best = matches[0];
                 const suffix = matches.length > 1 ? `，共 ${matches.length} 本` : '';
                 updateTargetWidget(`已找到 ${formatPercent(best.ocr_confidence)}${suffix}`);
                 debugDiv.textContent = `找到：${best.title}${suffix}`;
-                if (best.recommendation || lastRecommendation) {
-                    if (best.recommendation) lastRecommendation = best.recommendation;
-                    updateTargetRecommendation(lastRecommendation);
-                } else if (best.recommendation_status === 'generating') {
-                    updateTargetRecommendation('AI 正在生成推荐...');
-                } else if (best.recommendation_status === 'disabled') {
-                    updateTargetRecommendation('AI 推荐未启用，请先配置大模型服务。');
-                } else if (best.recommendation_status === 'error') {
-                    updateTargetRecommendation('AI 推荐暂时不可用，请稍后重试。');
-                } else {
-                    updateTargetRecommendation();
-                }
             } else if (targetTitle && detail.type !== 'empty') {
                 updateTargetWidget('寻找中');
-                if (!lastRecommendation) updateTargetRecommendation();
             } else if (detail.type === 'empty') {
                 updateTargetWidget(targetTitle ? '未发现书脊' : '待搜索');
-                if (!lastRecommendation) updateTargetRecommendation();
             }
 
             updateProfile();
