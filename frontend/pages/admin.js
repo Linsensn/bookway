@@ -965,6 +965,10 @@ async function savePendingBook() {
         showTip("tip_pendingBookIsbn", "请填写ISBN");
         hasError = true;
     }
+    if (isbn && isbn.length < 10) {
+        showTip("tip_pendingBookIsbn", "ISBN 长度不能少于 10 位");
+        hasError = true;
+    }
     if (!coverFile && !id) {
         showTip("tip_pendingBookCoverFile", "请上传封面图片");
         hasError = true;
@@ -1737,15 +1741,14 @@ async function submitBatchImport() {
             author: book.author,
             publisher: book.publisher || null,
             isbn: book.isbn || null,
-            description: book.description || null,
+            summary: book.description || null,
             cover_url: null,
-            status: 'pending'
         }));
         
         // 批量提交
         await requestAdminApi('/pending-books/batch', {
             method: 'POST',
-            body: JSON.stringify({ books: requestData })
+            body: JSON.stringify(requestData)
         });
         
         // 关闭模态框

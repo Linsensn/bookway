@@ -19,7 +19,7 @@ from crud import crud_pending_book, crud_book
 from models.pending_book import PendingBookStatus
 from schemas.pending_book import (
     PendingBookCreateRequest, PendingBookBatchDeleteRequest, 
-    PendingBookBatchReviewRequest, BatchReviewResponse,
+    PendingBookBatchReviewRequest, BatchReviewResponse, 
     PendingBookUpdateRequest, PendingBookReviewRequest, 
     PendingBookResponse, PendingStatsResponse, ReviewResponse
 )
@@ -357,7 +357,7 @@ async def add_pending_book(
         os.makedirs("uploads/pending_books/covers", exist_ok=True)
         ext = cover_file.filename.split(".")[-1]
         file_name = f"{uuid4().hex}.{ext}"
-        file_path = f"uploads/pending-books/covers/{file_name}"
+        file_path = f"uploads/pending_books/covers/{file_name}"
         with open(file_path, "wb") as buffer:
             shutil.copyfileobj(cover_file.file, buffer)
         create_data.cover_url = f"/{file_path}"
