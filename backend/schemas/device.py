@@ -20,3 +20,11 @@ class DeviceResponse(BaseModel):
     created_at: datetime = Field(..., description="首次注册时间")
     class Config:
         from_attributes = True
+
+class DeviceCreateRequest(BaseModel):
+    """
+    设备注册/更新的请求体验证
+    """
+    device_id: str = Field(..., max_length=64, description="前端生成的唯一设备标识")
+    os_type: Optional[str] = Field(default=None, max_length=50, description="操作系统")
+    browser_type: Optional[str] = Field(default=None, max_length=50, description="浏览器环境")

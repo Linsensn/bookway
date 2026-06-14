@@ -13,11 +13,9 @@ from typing import Optional
 
 class SearchEngineResult(BaseModel):
     """三级检索引擎的统一返回结构"""
+    matched_book_id: Optional[int] = Field(default=None, description="匹配到的正式书籍ID，Pending状态无ID")
     title: str = Field(..., description="书籍名称")
     author: str = Field(default="未知", description="书籍作者")
-    isbn: str = Field(default="", description="ISBN")
-    cover_url: str = Field(default="", description="封面图")
-    recommendation: str = Field(default="", description="推荐语(通常由大模型提供)")
     confidence: float = Field(..., description="当前层级的匹配置信度")
     search_level: str = Field(..., description="命中层级: 1-SQL, 2-模糊, 3-LLM, 0-未找到")
     is_pending: bool = Field(default=False, description="是否属于待审核的幻觉/新生数据")

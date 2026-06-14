@@ -9,7 +9,7 @@ Copyright (C) 2026 书途视界 All Rights Reserved.
 """
 
 from pydantic import BaseModel, Field
-from typing import Optional, List
+from typing import Optional, List, Any, Dict
 from datetime import datetime
 
 class SearchLogResponse(BaseModel):
@@ -19,38 +19,40 @@ class SearchLogResponse(BaseModel):
     attributes:
         id: 日志ID
         device_id: 设备ID
-        search_keyword: 搜索关键词
-        image_hash: 图像指纹
-        result_type: 结果类型
-        matched_book_id: 匹配书籍ID
-        confidence: 匹配置信度
-        yolo_confidence: YOLO置信度
-        ocr_text: OCR原始文本
-        retry_count: 重试次数
-        is_success: 是否成功
+        search_keyword: 搜索关键词(目标书名)
+        snapshot: 带有识别框的当前摄像头画面截图的 Base64 数据
+        os_type: 操作系统(如 Android 12)
+        browser_type: 浏览器环境(如 Chrome)
+        is_success: 是否成功完成本次任务
+        target_found: 是否命中了用户设定的目标搜寻书籍
+        total_books: 检测到的图书总数
         error_code: 错误码
         error_message: 错误信息
         process_time_ms: 处理耗时(ms)
+        recognized_books: 当前画面中识别出的所有书籍数组
         created_at: 记录时间
     """
     id: int = Field(..., description="日志ID")
     device_id: str = Field(..., max_length=64, description="设备ID")
-    search_keyword: Optional[str] = Field(default=None, max_length=255, description="搜索关键词")
-    image_hash: Optional[str] = Field(default=None, max_length=64, description="图像指纹")
-    result_type: Optional[str] = Field(default=None, description="结果类型")
-    matched_book_id: Optional[int] = Field(default=None, description="匹配书籍ID")
-    confidence: Optional[float] = Field(default=None, ge=0.0, le=1.0, description="匹配置信度")
-    yolo_confidence: Optional[float] = Field(default=None, ge=0.0, le=1.0, description="YOLO置信度")
-    ocr_text: Optional[str] = Field(default=None, description="OCR原始文本")
-    retry_count: Optional[int] = Field(default=0, description="重试次数")
-    is_success: bool = Field(default=False, description="是否成功")
+    search_keyword: Optional[str] = Field(default=None, max_length=255, description="搜索关键词(目标书名)")
+    
+    snapshot: Optional[str] = Field(default=None, description="带有识别框的当前摄像头画面截图的 Base64 数据")
+    os_type: Optional[str] = Field(default=None, max_length=50, description="操作系统")
+    browser_type: Optional[str] = Field(default=None, max_length=50, description="浏览器环境")
+    
+    is_success: bool = Field(default=False, description="是否成功完成本次任务")
+    target_found: bool = Field(default=False, description="是否命中了用户设定的目标搜寻书籍")
+    total_books: int = Field(default=0, description="检测到的图书总数")
+    
     error_code: Optional[str] = Field(default=None, max_length=20, description="错误码")
     error_message: Optional[str] = Field(default=None, description="错误信息")
     process_time_ms: Optional[int] = Field(default=None, description="处理耗时(ms)")
+    
+    recognized_books: Optional[List[Dict[str, Any]]] = Field(default=None, description="当前画面中识别出的所有书籍数组")
     created_at: datetime = Field(..., description="记录时间")
+    
     class Config:
         from_attributes = True
-        use_enum_values = True
 
 class KeywordStat(BaseModel):
     """
@@ -74,6 +76,5 @@ class SearchLogStatsResponse(BaseModel):
         top_keywords: 热门搜索词 Top 10
     """
     avg_process_time_ms: float = Field(..., description="平均处理耗时(ms)")
-    llm_hit_rate: float = Field(..., description="大模型命中率(%)")
     success_rate: float = Field(..., description="整体搜索成功率(%)")
     top_keywords: List[KeywordStat] = Field(..., description="热门搜索词 Top 10")

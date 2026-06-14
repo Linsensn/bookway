@@ -24,7 +24,7 @@ from utils.deps import get_db, get_current_admin
 
 router = APIRouter(tags=["分类管理"])
 
-@router.get("/categories", 
+@router.get("/categories/list", 
             summary="获取分类列表", 
             response_model=ResponseModel[PageResult[CategoryResponse]],
             dependencies=[Depends(get_current_admin)])

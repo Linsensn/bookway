@@ -9,8 +9,10 @@ Copyright (C) 2026 书途视界 All Rights Reserved.
 """
 
 from sqlalchemy.orm import Session
+from datetime import datetime
 from typing import Optional, Tuple, List
 from models.device import Device
+from schemas.device import DeviceCreateRequest
 
 def get_devices(db: Session, page: int, page_size: int) -> Tuple[int, List[Device]]:
     """
@@ -55,3 +57,41 @@ def get_device_by_id(db: Session, device_id: str) -> Optional[Device]:
     """
     
     return db.query(Device).filter(Device.device_id == device_id).first()
+
+def create_or_update_device(db: Session, device_data: DeviceCreateRequest) -> Device:
+    """
+    创建或更新设备信息（Upsert 逻辑）。
+    如果设备 ID 已存在，则更新环境信息和最后活跃时间；如果不存在，则创建新记录。
+    
+    Args:
+        db (Session): 数据库会话对象
+        device_data (DeviceCreateRequest): 包含设备 ID 及其环境信息的请求对象
+        
+    Returns:
+        Device: 创建或更新后的设备对象
+    """
+    
+    # 尝试查询是否已存在该设备
+    db_device = db.query(Device).filter(Device.device_id == device_data.device_id).first()
+    
+    if db_device:
+        # 如果存在，更新环境信息和活跃时间
+        if device_data.os_type:
+            db_device.os_type = device_data.os_type
+        if device_data.browser_type:
+            db_device.browser_type = device_data.browser_type
+        db_device.last_active_at = datetime.now()
+    else:
+        # 如果不存在，新建一条设备记录
+        db_device = Device(
+            device_id=device_data.device_id,
+            os_type=device_data.os_type,
+            browser_type=device_data.browser_type,
+            last_active_at=datetime.now()
+        )
+        db.add(db_device)
+        
+    db.commit()
+    db.refresh(db_device)
+    
+    return db_device

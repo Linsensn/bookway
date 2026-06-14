@@ -232,3 +232,5 @@ from routers.cv import cv_router
 app.include_router(cv_router, prefix="/api/v1/cv")
 from routers.llm import llm_router
 app.include_router(llm_router, prefix="/api/v1/llm")
+from routers.device import device_router
+app.include_router(device_router, prefix="/api/v1/device")

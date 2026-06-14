@@ -21,7 +21,7 @@ from utils.deps import get_db, get_current_admin
 
 router = APIRouter(tags=["书籍管理"])
 
-@router.get("/books", 
+@router.get("/books/list", 
             summary="获取书籍列表",
             response_model=ResponseModel[PageResult[BookResponse]],
             dependencies=[Depends(get_current_admin)])

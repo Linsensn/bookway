@@ -46,6 +46,9 @@ class ErrorCode(int, Enum):
         WEAK_FEATURE_WARN (int): 10003, 弱特征警告，正在降级识别。
         OCR_TEXT_EMPTY (int): 10004, OCR 未提取到有效文字。
         BOOK_NOT_FOUND (int): 10005, 三级检索均未命中目标。
+        DEVICE_FORBIDDEN_ACCESS (int): 10006, 设备越权访问被禁止。
+        DEVICE_NOT_FOUND (int): 10007, 设备不存在。
+        DEVICE_BOOK_NOT_FOUND (int): 10008, 未查找到书籍。
 
         BUSINESS_PARAM_ERROR (int): 20001, 客户端传参格式错误。
         PAYLOAD_TOO_LARGE (int): 20002, 上传图像二进制流体积过大。
@@ -70,7 +73,7 @@ class ErrorCode(int, Enum):
         CATEGORY_HAS_BOOKS (int): 20302, 该分类下存在书籍或待审核记录，禁止删除。
         CATEGORY_NOT_FOUND (int): 20303, 分类不存在。
 
-        DEVEICE_NOT_FOUND (int): 20401, 设备不存在。
+        SEARCH_LOG_NOT_FOUND (int): 20401, 搜索日志详情不存在。
 
         LLM_RECOMMEND_BUSY (int): 30001, 大模型个性化推荐服务资源繁忙。
         LLM_VALIDATION_FAILED (int): 30002, 大模型语义校验熔断失效。
@@ -84,6 +87,9 @@ class ErrorCode(int, Enum):
     WEAK_FEATURE_WARN = 10003
     OCR_TEXT_EMPTY = 10004
     BOOK_NOT_FOUND = 10005
+    DEVICE_FORBIDDEN_ACCESS = 10006
+    DEVICE_NOT_FOUND = 10007
+    DEVICE_BOOK_NOT_FOUND = 10008
 
     BUSINESS_PARAM_ERROR = 20001
     PAYLOAD_TOO_LARGE = 20002
@@ -108,7 +114,7 @@ class ErrorCode(int, Enum):
     CATEGORY_HAS_BOOKS = 20302
     CATEGORY_NOT_FOUND = 20303
 
-    DEVEICE_NOT_FOUND = 20401
+    SEARCH_LOG_NOT_FOUND = 20401
 
     LLM_RECOMMEND_BUSY = 30001
     LLM_VALIDATION_FAILED = 30002
@@ -124,7 +130,10 @@ ERROR_MESSAGES = {
     ErrorCode.WEAK_FEATURE_WARN: "正在努力识别，请保持稳定",
     ErrorCode.OCR_TEXT_EMPTY: "未提取到有效文字",
     ErrorCode.BOOK_NOT_FOUND: "未找到目标书籍，请更换区域",
-    
+    ErrorCode.DEVICE_FORBIDDEN_ACCESS: "设备访问被禁止，拒绝越权",
+    ErrorCode.DEVICE_NOT_FOUND: "设备不存在",
+    ErrorCode.DEVICE_BOOK_NOT_FOUND: "未查找到书籍",
+
     ErrorCode.BUSINESS_PARAM_ERROR: "业务级参数格式错误",
     ErrorCode.PAYLOAD_TOO_LARGE: "上传图像体积过大",
     ErrorCode.METHOD_NOT_ALLOW: "请求方法不支持",
@@ -148,7 +157,7 @@ ERROR_MESSAGES = {
     ErrorCode.CATEGORY_HAS_BOOKS: "该分类下存在书籍或待审核记录，禁止删除",
     ErrorCode.CATEGORY_NOT_FOUND: "分类不存在",
 
-    ErrorCode.DEVEICE_NOT_FOUND: "设备不存在",
+    ErrorCode.SEARCH_LOG_NOT_FOUND: "搜索日志详情不存在",
 
     ErrorCode.LLM_RECOMMEND_BUSY: "推荐服务暂不可用",
     ErrorCode.LLM_VALIDATION_FAILED: "大模型语义校验失效",
