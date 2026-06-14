@@ -203,6 +203,10 @@ Copyright (C) 2026 书途视界 All Rights Reserved.
             <input type="text" class="form-control" id="editBookPublisher">
         </div>
         <div class="mb-3">
+            <label>修改图书封面 <span class="text-muted" style="font-size: 0.85em;">(不修改请留空)</span></label>
+            <input type="file" class="form-control" id="editBookCoverFile" accept="image/*">
+        </div>
+        <div class="mb-3">
             <label>库存数量 <span style="color:red">*</span></label>
             <input type="number" class="form-control" id="editBookStock">
             <div class="text-danger small mt-1 d-none" id="tip_editBookStock"></div>
@@ -447,7 +451,7 @@ Copyright (C) 2026 书途视界 All Rights Reserved.
                             <th>出版日期</th>
                             <th>分类</th>
                             <th>库存</th>
-                            <th class="date-filter-th" onclick="showOfficialDateFilterPopup(event)">入库时间 <span class="date-icon">📅</span></th>
+                            <th class="date-filter-th" onclick="showOfficialDateFilterPopup(event)">入库时间 <span class="date-icon"></span></th>
                             <th>更新时间</th>
                             <th>简介</th>
                             <th>操作</th>
@@ -481,8 +485,8 @@ Copyright (C) 2026 书途视界 All Rights Reserved.
                             <th><input type="checkbox" id="categorySelectAll" onchange="toggleCategorySelectAll(this.checked)"></th>
                             <th onclick="sortCategory('id')" data-sort-category="id" class="sortable-th">分类ID <span class="sort-icon">↕</span></th>
                             <th onclick="sortCategory('name')" data-sort-category="name" class="sortable-th">分类名称 <span class="sort-icon">↕</span></th>
-                            <th class="date-filter-th" onclick="showCategoryDateFilterPopup(event)">创建时间 <span class="date-icon">📅</span></th>
-                            <th class="date-filter-th" onclick="showCategoryUpdateDateFilterPopup(event)">更新时间 <span class="date-icon">📅</span></th>
+                            <th class="date-filter-th" onclick="showCategoryDateFilterPopup(event)">创建时间 <span class="date-icon"></span></th>
+                            <th class="date-filter-th" onclick="showCategoryUpdateDateFilterPopup(event)">更新时间 <span class="date-icon"></span></th>
                             <th>操作</th>
                         </tr>
                     </thead>
@@ -512,7 +516,7 @@ Copyright (C) 2026 书途视界 All Rights Reserved.
                             <th onclick="sortUser('id')" data-sort-user="id" class="sortable-th">用户ID <span class="sort-icon">↕</span></th>
                             <th onclick="sortUser('username')" data-sort-user="username" class="sortable-th">用户名 <span class="sort-icon">↕</span></th>
                             <th onclick="sortUser('role')" data-sort-user="role" class="sortable-th">角色 <span class="sort-icon">↕</span></th>
-                            <th class="date-filter-th" onclick="showUserDateFilterPopup(event)">创建时间 <span class="date-icon">📅</span></th>
+                            <th class="date-filter-th" onclick="showUserDateFilterPopup(event)">创建时间 <span class="date-icon"></span></th>
                             <th>操作</th>
                         </tr>
                     </thead>
@@ -536,10 +540,13 @@ Copyright (C) 2026 书途视界 All Rights Reserved.
                 <table class="table table-hover table-bordered" id="deviceTable">
                     <thead class="table-light">
                         <tr>
-                            <th onclick="sortDevice('id')" data-sort-device="id" class="sortable-th">设备ID <span class="sort-icon">↕</span></th>
-                            <th onclick="sortDevice('name')" data-sort-device="name" class="sortable-th">设备名称 <span class="sort-icon">↕</span></th>
-                            <th onclick="sortDevice('location')" data-sort-device="location" class="sortable-th">位置 <span class="sort-icon">↕</span></th>
-                            <th class="date-filter-th" onclick="showDeviceDateFilterPopup(event)">创建时间 <span class="date-icon">📅</span></th>
+                            <th onclick="sortDevice('device_id')" data-sort-device="device_id" class="sortable-th">设备ID <span
+                                    class="sort-icon">↕</span></th>
+                            <th onclick="sortDevice('os_type')" data-sort-device="os_type" class="sortable-th">操作系统 <span
+                                    class="sort-icon">↕</span></th>
+                            <th onclick="sortDevice('browser_type')" data-sort-device="browser_type" class="sortable-th">浏览器类型 <span
+                                    class="sort-icon">↕</span></th>
+                            <th class="date-filter-th" onclick="showDeviceDateFilterPopup(event)">创建时间 <span class="date-icon"></span></th>
                             <th>操作</th>
                         </tr>
                     </thead>
@@ -571,7 +578,7 @@ Copyright (C) 2026 书途视界 All Rights Reserved.
                             <th>设备ID</th>
                             <th onclick="sortSearchLog('is_success')" data-sort-search-log="is_success" class="sortable-th">是否成功 <span class="sort-icon">↕</span></th>
                             <th>结果类型</th>
-                            <th class="date-filter-th" onclick="showSearchLogDateFilterPopup(event)">搜索时间 <span class="date-icon">📅</span></th>
+                            <th class="date-filter-th" onclick="showSearchLogDateFilterPopup(event)">搜索时间 <span class="date-icon"></span></th>
                             <th>操作</th>
                         </tr>
                     </thead>

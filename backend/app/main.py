@@ -22,6 +22,7 @@ from config.state import MODEL_STATUS
 from config.database import SessionLocal
 from sqlalchemy.exc import SQLAlchemyError
 from fastapi import HTTPException
+from fastapi.staticfiles import StaticFiles
 from utils.exceptions import CustomAPIException, custom_api_exception_handler
 from utils.exceptions import global_exception_handler, sqlalchemy_error_handler
 from utils.exceptions import http_exception_handler, validation_exception_handler
@@ -234,3 +235,8 @@ from routers.llm import llm_router
 app.include_router(llm_router, prefix="/api/v1/llm")
 from routers.device import device_router
 app.include_router(device_router, prefix="/api/v1/device")
+
+# 挂载静态文件目录，允许前端直接访问图片
+os.makedirs("uploads/books/covers", exist_ok=True)
+os.makedirs("uploads/pending_books/covers", exist_ok=True)
+app.mount("/uploads", StaticFiles(directory="uploads"), name="uploads")

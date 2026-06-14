@@ -64,7 +64,7 @@ let searchLogDateStart = '';
 let searchLogDateEnd = '';
 
 // 设备管理变量
-let deviceSortField = 'id';
+let deviceSortField = 'device_id';
 let deviceSortOrder = 'asc';
 let devicePage = 1;
 let devicePageSize = 10;
@@ -346,7 +346,7 @@ async function renderPending(keyword = '') {
         if (status && status !== '') params.set('status', status);
         if (keyword) params.set('keyword', keyword);
 
-        const pageData = await requestAdminApi(`/pending-books?${params.toString()}`);
+        const pageData = await requestAdminApi(`/pending-books/list?${params.toString()}`);
         if (currentRequestId !== pendingRequestId) return;
 
         // 缓存全部数据
@@ -395,7 +395,7 @@ async function renderPending(keyword = '') {
                 if (cover.includes('doubanio.co') && !cover.includes('doubanio.com')) {
                     cover = cover.replace('doubanio.co', 'doubanio.com');
                 }
-                if (!cover.startsWith('http')) {
+                if (!cover.startsWith('http') && !cover.startsWith('/')) {
                     cover = 'https://' + cover;
                 }
             }
@@ -490,7 +490,7 @@ async function renderOfficial(keyword = '') {
         });
         if (keyword) params.set('keyword', keyword);
 
-        const pageData = await requestAdminApi(`/books?${params.toString()}`);
+        const pageData = await requestAdminApi(`/books/list?${params.toString()}`);
         if (currentRequestId !== officialRequestId) return;
 
         // 缓存全部数据
@@ -540,8 +540,8 @@ async function renderOfficial(keyword = '') {
                     cover = cover.replace('doubanio.co', 'doubanio.com');
                 }
                 // 确保URL完整
-                if (!cover.startsWith('http')) {
-                    cover = 'https://' + cover;
+                if (!cover.startsWith("http") && !cover.startsWith("/")) {
+                    cover = "https://" + cover;
                 }
             }
             cover = cover || 'https://via.placeholder.com/50x65';
@@ -639,7 +639,7 @@ async function renderCategory() {
             sort: categorySortField,
             order: categorySortOrder
         });
-        const pageData = await requestAdminApi(`/categories?${params.toString()}`);
+        const pageData = await requestAdminApi(`/categories/list?${params.toString()}`);
         if (currentRequestId !== categoryRequestId) return;
 
         // 缓存全部数据
@@ -933,7 +933,7 @@ async function openPendingBookModal(id = null) {
             document.getElementById('pendingBookIsbn').value = book.isbn || '';
             document.getElementById('pendingBookPublisher').value = book.publisher || '';
             document.getElementById('pendingBookPublishDate').value = book.publish_date || '';
-            document.getElementById('pendingBookCategoryId').value = book.category_id || book.category || '';
+            document.getElementById("pendingBookCategoryId").value = book.category_id || "";
             document.getElementById('pendingBookSearchKeyword').value = book.search_keyword || '';
             document.getElementById('pendingBookDeviceId').value = book.device_id || '';
             document.getElementById('pendingBookSummary').value = book.summary || '';
@@ -947,41 +947,72 @@ async function openPendingBookModal(id = null) {
 
 async function savePendingBook() {
     clearAllTips();
-    const id = document.getElementById('pendingBookId').value;
-    const title = document.getElementById('pendingBookTitle').value.trim();
-    const author = document.getElementById('pendingBookAuthor').value.trim();
-    const isbn = document.getElementById('pendingBookIsbn').value.trim();
-    const coverFile = document.getElementById('pendingBookCoverFile').files[0];
+    const id = document.getElementById("pendingBookId").value;
+    const title = document.getElementById("pendingBookTitle").value.trim();
+    const author = document.getElementById("pendingBookAuthor").value.trim();
+    const isbn = document.getElementById("pendingBookIsbn").value.trim();
+    const coverFile = document.getElementById("pendingBookCoverFile").files[0];
     let hasError = false;
-    if (!title) { showTip('tip_pendingBookTitle', '请填写图书名称'); hasError = true; }
-    if (!author) { showTip('tip_pendingBookAuthor', '请填写作者'); hasError = true; }
-    if (!isbn) { showTip('tip_pendingBookIsbn', '请填写ISBN'); hasError = true; }
-    if (!coverFile && !id) { showTip('tip_pendingBookCoverFile', '请上传封面图片'); hasError = true; }
+    if (!title) {
+        showTip("tip_pendingBookTitle", "请填写图书名称");
+        hasError = true;
+    }
+    if (!author) {
+        showTip("tip_pendingBookAuthor", "请填写作者");
+        hasError = true;
+    }
+    if (!isbn) {
+        showTip("tip_pendingBookIsbn", "请填写ISBN");
+        hasError = true;
+    }
+    if (!coverFile && !id) {
+        showTip("tip_pendingBookCoverFile", "请上传封面图片");
+        hasError = true;
+    }
     if (hasError) return;
 
+    const payload = {
+        title: title,
+        author: author,
+        isbn: isbn || null,
+        publisher:
+            document.getElementById("pendingBookPublisher").value.trim() ||
+            null,
+        publish_date:
+            document.getElementById("pendingBookPublishDate").value || null,
+        category_id: (function () {
+            const val = document
+                .getElementById("pendingBookCategoryId")
+                .value.trim();
+            return val && !isNaN(val) ? Number(val) : null;
+        })(),
+        search_keyword:
+            document.getElementById("pendingBookSearchKeyword").value.trim() ||
+            null,
+        summary:
+            document.getElementById("pendingBookSummary").value.trim() || null,
+    };
+
     const formData = new FormData();
-    formData.append('title', title);
-    formData.append('author', author);
-    formData.append('isbn', isbn);
-    formData.append('publisher', document.getElementById('pendingBookPublisher').value.trim());
-    formData.append('publish_date', document.getElementById('pendingBookPublishDate').value);
-    formData.append('category_id', document.getElementById('pendingBookCategoryId').value.trim());
-    formData.append('search_keyword', document.getElementById('pendingBookSearchKeyword').value.trim());
-    formData.append('summary', document.getElementById('pendingBookSummary').value.trim());
-    if (coverFile) formData.append('cover_file', coverFile);
+    formData.append("data", JSON.stringify(payload));  
+    if (coverFile) {
+        formData.append("cover_file", coverFile);
+    }
 
     try {
-        await requestAdminApi(id ? `/pending-books/${id}` : '/pending-books', {
-            method: id ? 'PUT' : 'POST',
+        await requestAdminApi(id ? `/pending-books/${id}` : "/pending-books", {
+            method: id ? "PUT" : "POST",
             body: formData,
-            headers: {}
+            headers: {}, 
         });
-        hideElement('pendingBookModal');
-        await renderPending(document.getElementById('pendingSearch').value.trim());
+        hideElement("pendingBookModal");
+        await renderPending(
+            document.getElementById("pendingSearch").value.trim(),
+        );
         await renderPendingStats();
-        alert(id ? '待审核图书更新成功' : '待审核图书添加成功');
+        alert(id ? "待审核图书更新成功" : "待审核图书添加成功");
     } catch (error) {
-        alert(error.message || '待审核图书保存失败');
+        alert(error.message || "待审核图书保存失败");
     }
 }
 
@@ -1028,42 +1059,86 @@ async function openEditBook(id) {
     clearAllTips();
     try {
         const book = await requestAdminApi(`/books/${id}`);
-        document.getElementById('editBookId').value = book.id;
-        document.getElementById('editBookName').value = book.title || '';
-        document.getElementById('editBookAuthor').value = book.author || '';
-        document.getElementById('editBookIsbn').value = book.isbn || '';
-        document.getElementById('editBookPublisher').value = book.publisher || '';
-        document.getElementById('editBookStock').value = book.stock || 0;
-        showElement('editBookModal');
+        document.getElementById("editBookId").value = book.id;
+        document.getElementById("editBookName").value = book.title || "";
+        document.getElementById("editBookAuthor").value = book.author || "";
+        document.getElementById("editBookIsbn").value = book.isbn || "";
+        document.getElementById("editBookPublisher").value =
+            book.publisher || "";
+        document.getElementById("editBookStock").value = book.stock || 0;
+        // 每次打开弹窗时，清空之前选择的文件
+        const coverInput = document.getElementById("editBookCoverFile");
+        if (coverInput) coverInput.value = "";
+        showElement("editBookModal");
     } catch (error) { alert(error.message || '图书详情获取失败'); }
+}
+
+function fileToBase64(file) {
+    return new Promise((resolve, reject) => {
+        const reader = new FileReader();
+        reader.readAsDataURL(file);
+        reader.onload = () => resolve(reader.result);
+        reader.onerror = (error) => reject(error);
+    });
 }
 
 async function saveEditBook() {
     clearAllTips();
-    const id = Number(document.getElementById('editBookId').value);
-    const name = document.getElementById('editBookName').value.trim();
-    const author = document.getElementById('editBookAuthor').value.trim();
-    const isbn = document.getElementById('editBookIsbn').value.trim();
-    const stock = document.getElementById('editBookStock').value.trim();
+    const id = Number(document.getElementById("editBookId").value);
+    const name = document.getElementById("editBookName").value.trim();
+    const author = document.getElementById("editBookAuthor").value.trim();
+    const isbn = document.getElementById("editBookIsbn").value.trim();
+    const stock = document.getElementById("editBookStock").value.trim();
+    // 获取选中的文件
+    const coverFile = document.getElementById("editBookCoverFile").files[0];
     let hasError = false;
-    if (!name) { showTip('tip_editBookName', '请填写图书名称'); hasError = true; }
-    if (!author) { showTip('tip_editBookAuthor', '请填写作者'); hasError = true; }
-    if (!isbn) { showTip('tip_editBookIsbn', '请填写ISBN'); hasError = true; }
-    if (!stock) { showTip('tip_editBookStock', '请填写库存数量'); hasError = true; }
+    if (!name) {
+        showTip("tip_editBookName", "请填写图书名称");
+        hasError = true;
+    }
+    if (!author) {
+        showTip("tip_editBookAuthor", "请填写作者");
+        hasError = true;
+    }
+    if (!isbn) {
+        showTip("tip_editBookIsbn", "请填写ISBN");
+        hasError = true;
+    }
+    if (!stock) {
+        showTip("tip_editBookStock", "请填写库存数量");
+        hasError = true;
+    }
     if (hasError) return;
+
+    const payload = {
+        title: name,
+        author: author,
+        isbn: isbn || null,
+        publisher:
+            document.getElementById("editBookPublisher").value.trim() || null,
+        stock: Number(stock),
+    };
+
+    const formData = new FormData();
+    formData.append("data", JSON.stringify(payload));
+    if (coverFile) {
+        formData.append("cover_file", coverFile);
+    }
+
     try {
         await requestAdminApi(`/books/${id}`, {
-            method: 'PUT',
-            body: JSON.stringify({
-                title: name, author, isbn: isbn || null,
-                publisher: document.getElementById('editBookPublisher').value.trim() || null,
-                stock: Number(stock)
-            })
+            method: "PUT",
+            body: formData,
+            headers: {}, // 拦截 application/json
         });
-        hideElement('editBookModal');
-        await renderOfficial(document.getElementById('officialSearch').value.trim());
-        alert('图书信息修改成功');
-    } catch (error) { alert(error.message || '图书信息修改失败'); }
+        hideElement("editBookModal");
+        await renderOfficial(
+            document.getElementById("officialSearch").value.trim(),
+        );
+        alert("图书信息修改成功");
+    } catch (error) {
+        alert(error.message || "图书信息修改失败");
+    }
 }
 
 async function deleteBook(id) {
@@ -1089,33 +1164,64 @@ function openCreateBookModal() {
 
 async function saveCreateBook() {
     clearAllTips();
-    const title = document.getElementById('createBookTitle').value.trim();
-    const author = document.getElementById('createBookAuthor').value.trim();
-    const isbn = document.getElementById('createBookIsbn').value.trim();
-    const stock = document.getElementById('createBookStock').value.trim();
-    const coverFile = document.getElementById('createBookCoverFile').files[0];
+    const title = document.getElementById("createBookTitle").value.trim();
+    const author = document.getElementById("createBookAuthor").value.trim();
+    const isbn = document.getElementById("createBookIsbn").value.trim();
+    const stock = document.getElementById("createBookStock").value.trim();
+    const coverFile = document.getElementById("createBookCoverFile").files[0];
     let hasError = false;
-    if (!title) { showTip('tip_createBookTitle', '请填写图书名称'); hasError = true; }
-    if (!author) { showTip('tip_createBookAuthor', '请填写作者'); hasError = true; }
-    if (!isbn) { showTip('tip_createBookIsbn', '请填写ISBN'); hasError = true; }
-    if (!stock) { showTip('tip_createBookStock', '请填写库存'); hasError = true; }
-    if (!coverFile) { showTip('tip_createBookCoverFile', '请上传封面图片'); hasError = true; }
+    if (!title) {
+        showTip("tip_createBookTitle", "请填写图书名称");
+        hasError = true;
+    }
+    if (!author) {
+        showTip("tip_createBookAuthor", "请填写作者");
+        hasError = true;
+    }
+    if (!isbn) {
+        showTip("tip_createBookIsbn", "请填写ISBN");
+        hasError = true;
+    }
+    if (!stock) {
+        showTip("tip_createBookStock", "请填写库存");
+        hasError = true;
+    }
+    if (!coverFile) {
+        showTip("tip_createBookCoverFile", "请上传封面图片");
+        hasError = true;
+    }
     if (hasError) return;
+    const payload = {
+        title: title,
+        author: author,
+        isbn: isbn || null,
+        stock: Number(stock),
+        publisher:
+            document.getElementById("createBookPublisher").value.trim() || null,
+        publish_date:
+            document.getElementById("createBookPublishDate").value || null,
+        summary:
+            document.getElementById("createBookSummary").value.trim() || null,
+    };
+
     const formData = new FormData();
-    formData.append('title', title);
-    formData.append('author', author);
-    formData.append('isbn', isbn);
-    formData.append('stock', stock);
-    formData.append('publisher', document.getElementById('createBookPublisher').value.trim());
-    formData.append('publish_date', document.getElementById('createBookPublishDate').value);
-    formData.append('summary', document.getElementById('createBookSummary').value.trim());
-    formData.append('cover_file', coverFile);
+    formData.append("data", JSON.stringify(payload));
+    formData.append("cover_file", coverFile);
+
     try {
-        await requestAdminApi('/books', { method: 'POST', body: formData, headers: {} });
-        hideElement('createBookModal');
-        await renderOfficial(document.getElementById('officialSearch').value.trim());
-        alert('图书创建成功');
-    } catch (err) { alert(err.message); }
+        await requestAdminApi("/books", {
+            method: "POST",
+            body: formData,
+            headers: {},
+        });
+        hideElement("createBookModal");
+        await renderOfficial(
+            document.getElementById("officialSearch").value.trim(),
+        );
+        alert("图书创建成功");
+    } catch (err) {
+        alert(err.message);
+    }
 }
 
 // 分类操作
@@ -1841,7 +1947,7 @@ async function renderDevices() {
             sort: deviceSortField,
             order: deviceSortOrder
         });
-        const pageData = await requestAdminApi(`/devices?${params.toString()}`);
+        const pageData = await requestAdminApi(`/devices/list?${params.toString()}`);
         if (currentRequestId !== deviceRequestId) return;
 
         deviceDataCache = pageData.list || [];
@@ -1871,15 +1977,16 @@ async function renderDevices() {
             return;
         }
 
-        list.forEach(device => {
-            const tr = document.createElement('tr');
+        list.forEach((device) => {
+            const tr = document.createElement("tr");
+            // 注意 onclick 里的 '${device.device_id}'，因为返回的 ID 是字符串(如 dev_gj95...)，必须加单引号，否则会报错
             tr.innerHTML = `
-                <td>${device.id}</td>
-                <td>${device.name || ''}</td>
-                <td>${device.location || ''}</td>
+                <td>${device.device_id}</td>
+                <td>${device.os_type || "-"}</td>
+                <td>${device.browser_type || "-"}</td>
                 <td>${formatDateTime(device.created_at)}</td>
                 <td>
-                    <button class="btn btn-sm btn-info" onclick="showDeviceDetail(${device.id})">详情</button>
+                    <button class="btn btn-sm btn-info" onclick="showDeviceDetail('${device.device_id}')">详情</button>
                 </td>
             `;
             tbody.appendChild(tr);
@@ -1895,10 +2002,12 @@ async function renderDevices() {
 }
 
 function showDeviceDetail(deviceId) {
-    const device = deviceDataCache.find(d => d.id === deviceId);
+    const device = deviceDataCache.find((d) => d.device_id === deviceId);
     if (!device) return;
-    
-    alert(`设备详情:\n\nID: ${device.id}\n名称: ${device.name || '-'}\n位置: ${device.location || '-'}\n创建时间: ${formatDateTime(device.created_at)}`);
+
+    alert(
+        `设备详情:\n\n设备ID: ${device.device_id}\n操作系统: ${device.os_type || "-"}\n浏览器: ${device.browser_type || "-"}\n最后活跃: ${formatDateTime(device.last_active_at) || "-"}\n创建时间: ${formatDateTime(device.created_at)}`,
+    );
 }
 
 function changeDevicePage(page) {
@@ -1974,7 +2083,7 @@ async function renderSearchLogs() {
         });
         if (keyword) params.set('keyword', keyword);
 
-        const pageData = await requestAdminApi(`/search-logs?${params.toString()}`);
+        const pageData = await requestAdminApi(`/search-logs/list?${params.toString()}`);
         if (currentRequestId !== searchLogRequestId) return;
 
         searchLogDataCache = pageData.list || [];

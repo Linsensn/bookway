@@ -8,8 +8,11 @@ Copyright (C) 2026 书途视界 All Rights Reserved.
 @Desc    : 后台管理端书籍相关接口，包含书籍的增删改查。
 """
 
+import os
+import shutil
+from uuid import uuid4
 from typing import Optional
-from fastapi import APIRouter, Depends
+from fastapi import APIRouter, Depends, Form, File, UploadFile
 from sqlalchemy.orm import Session
 
 from crud import crud_book
@@ -62,24 +65,23 @@ async def get_books(
              response_model=ResponseModel[BookResponse],
              dependencies=[Depends(get_current_admin)])
 async def create_book(
-    book_data: BookCreateRequest,
+    data: str = Form(...),
+    cover_file: UploadFile = File(None),
     db: Session = Depends(get_db),
 ):
-    """
-    创建新的书籍并返回创建结果。
-
-    Args:
-        book_data (BookCreateRequest): 新书籍的请求数据，包含书名、作者、ISBN等必要信息。
-        db (Session): 数据库会话对象。
-
-    Returns:
-        ResponseModel[BookResponse]: 包含新创建书籍信息的响应模型，包括生成的书籍ID和所有书籍信息。
-
-    Raises:
-        CustomAPIException: 当 ISBN 已存在时抛出 BOOK_ALREADY_EXISTS 异常。
-    """
+    # 将前端传来的 JSON 字符串反序列化为 Pydantic 模型
+    book_data = BookCreateRequest.model_validate_json(data)
     
-    # 检查ISBN是否已存在，避免重复创建
+    # 处理图片文件保存
+    if cover_file:
+        os.makedirs("uploads/books/covers", exist_ok=True) # 确保目录存在
+        ext = cover_file.filename.split(".")[-1]
+        file_name = f"{uuid4().hex}.{ext}"
+        file_path = f"uploads/books/covers/{file_name}"
+        with open(file_path, "wb") as buffer:
+            shutil.copyfileobj(cover_file.file, buffer)
+        book_data.cover_url = f"/{file_path}" # 将路径存入模型中
+
     if crud_book.get_book_by_isbn(db, isbn=book_data.isbn):
         raise CustomAPIException(code=ErrorCode.BOOK_ALREADY_EXISTS)
     
@@ -120,7 +122,8 @@ async def get_book(
             dependencies=[Depends(get_current_admin)])
 async def update_book(
     book_id: int,
-    update_data: BookUpdateRequest,
+    data: str = Form(...),
+    cover_file: UploadFile = File(None),
     db: Session = Depends(get_db),
 ):
     """
@@ -142,8 +145,20 @@ async def update_book(
     if not book:
         raise CustomAPIException(code=ErrorCode.BOOK_NOT_EXISTS)
     
+    # 反序列化
+    update_data = BookUpdateRequest.model_validate_json(data)
+    
+    # 处理图片文件保存
+    if cover_file:
+        os.makedirs("uploads/books/covers", exist_ok=True)
+        ext = cover_file.filename.split(".")[-1]
+        file_name = f"{uuid4().hex}.{ext}"
+        file_path = f"uploads/books/covers/{file_name}"
+        with open(file_path, "wb") as buffer:
+            shutil.copyfileobj(cover_file.file, buffer)
+        update_data.cover_url = f"/{file_path}"
+    
     if update_data.isbn is not None:
-        # 校验更新后的 ISBN 是否已被其他书籍占用，避免重复（排除当前书籍自身）
         if crud_book.get_book_by_isbn(db, isbn=update_data.isbn, exclude_id=book_id):
             raise CustomAPIException(code=ErrorCode.BOOK_ALREADY_EXISTS)
     
