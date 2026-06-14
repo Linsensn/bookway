@@ -202,7 +202,7 @@ class SearchEngine:
 
     def _to_result(self, book: Book, confidence: float, level: str) -> SearchEngineResult:
         return SearchEngineResult(
-            matched_book_id=None,
+            matched_book_id=book.id,
             title=book.title,
             author=book.author,
             confidence=confidence,

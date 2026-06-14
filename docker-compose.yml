@@ -27,6 +27,7 @@ services:
         volumes:
             # 仅挂载 AI 模型权重目录，代码随镜像走
             - /opt/bookway/algorithm/weights:/app/algorithm/weights:ro
+            - ./uploads:/app/uploads
         networks:
             - bookway-net
         deploy:

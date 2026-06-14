@@ -195,6 +195,7 @@ function renderBookDetail(detail, fallbackBook, matched, context = {}) {
 async function openBookDetail(book, context = {}) {
     if (!bookDetailDrawer || !bookDetailBody) return;
     const libraryBookId = getLibraryBookId(book);
+    console.log("[DEBUG] libraryBookId:", libraryBookId);
     bookDetailDrawer.classList.add('is-open');
     bookDetailDrawer.setAttribute('aria-hidden', 'false');
     document.body.classList.add('book-detail-open');
@@ -670,6 +671,7 @@ async function handleHistoryClick(event) {
         const bookIndex = Number(detailButton.dataset.bookDetailIndex);
         const record = getRecognitionHistory().find(item => item.id === recordId);
         const book = record?.books?.[bookIndex];
+        console.log("[DEBUG] 点击的书籍对象:", book);
         if (book) await openBookDetail(book, { recordId, bookIndex });
         return;
     }
