@@ -15,10 +15,15 @@ import {
     getLatestBooks,
     getLatestResultFrameBlob,
     getRecognitionHistory,
+    loadRecognitionHistory,
+    deleteRecognitionHistory,
     clearRecognitionHistory,
     saveRecognitionSnapshot,
     requestBookRecommendation,
-    saveBookRecommendation
+    saveBookRecommendation,
+    getBookDetail,
+    getDeviceDetail,
+    registerOrUpdateDevice
 } from './utils/api.js'
 import { getDeviceId } from './utils/camera.js'
 import { setSearchTarget } from './utils/book.js'
@@ -40,6 +45,10 @@ const arErrorModal = document.getElementById('arErrorModal');
 const arErrorTitle = document.getElementById('arErrorTitle');
 const arErrorMessage = document.getElementById('arErrorMessage');
 const arErrorDetail = document.getElementById('arErrorDetail');
+const bookDetailDrawer = document.getElementById('bookDetailDrawer');
+const bookDetailSource = document.getElementById('bookDetailSource');
+const bookDetailTitle = document.getElementById('bookDetailTitle');
+const bookDetailBody = document.getElementById('bookDetailBody');
 
 let currentStream = null;
 let detectActive = false;
@@ -81,6 +90,134 @@ function escapeHtml(value) {
         .replace(/>/g, '&gt;')
         .replace(/"/g, '&quot;')
         .replace(/'/g, '&#39;');
+}
+
+function displayValue(value, fallback = '未知') {
+    const text = String(value ?? '').trim();
+    return text || fallback;
+}
+
+function parseBackendDate(value) {
+    if (!value) return null;
+    const text = String(value).trim();
+    const hasTimezone = /(?:Z|[+-]\d{2}:?\d{2})$/i.test(text);
+    const normalized = hasTimezone ? text : `${text.replace(' ', 'T')}Z`;
+    const date = new Date(normalized);
+    return Number.isNaN(date.getTime()) ? null : date;
+}
+
+function formatDateTime(value) {
+    const date = parseBackendDate(value);
+    return date ? date.toLocaleString('zh-CN', { hour12: false }) : displayValue(value);
+}
+
+function getLibraryBookId(book) {
+    return book?.matched_book_id
+        ?? book?.library_book_id
+        ?? book?.matched_book?.id
+        ?? book?.book_detail?.id
+        ?? null;
+}
+
+function closeBookDetail() {
+    bookDetailDrawer?.classList.remove('is-open');
+    bookDetailDrawer?.setAttribute('aria-hidden', 'true');
+    document.body.classList.remove('book-detail-open');
+}
+
+function renderBookDetail(detail, fallbackBook, matched, context = {}) {
+    const book = detail || {};
+    const title = displayValue(book.title || fallbackBook?.title, '未知书名');
+    const coverUrl = String(book.cover_url || '').trim();
+    const recommendation = fallbackBook?.recommendation || '';
+    bookDetailSource.textContent = matched ? '正式书库' : '未匹配正式书库';
+    bookDetailTitle.textContent = title;
+    bookDetailBody.innerHTML = `
+        <div class="book-detail-cover${coverUrl ? ' has-cover' : ''}">
+            ${coverUrl ? `<img src="${escapeHtml(coverUrl)}" alt="${escapeHtml(title)}封面">` : ''}
+            <span>暂无封面</span>
+        </div>
+        <dl class="book-detail-fields">
+            <div><dt>书名</dt><dd>${escapeHtml(title)}</dd></div>
+            <div><dt>作者</dt><dd>${escapeHtml(displayValue(book.author || fallbackBook?.author))}</dd></div>
+            <div><dt>ISBN</dt><dd>${escapeHtml(displayValue(book.isbn))}</dd></div>
+            <div><dt>出版社</dt><dd>${escapeHtml(displayValue(book.publisher))}</dd></div>
+            <div><dt>出版日期</dt><dd>${escapeHtml(displayValue(book.publish_date))}</dd></div>
+            <div><dt>图书分类</dt><dd>${escapeHtml(displayValue(book.category_name || book.category_id))}</dd></div>
+        </dl>
+        <section class="book-detail-summary">
+            <h3>图书简介</h3>
+            <p>${escapeHtml(displayValue(book.summary, '暂无简介'))}</p>
+        </section>
+        <section class="book-detail-summary book-detail-recognition">
+            <h3>识别信息</h3>
+            <dl class="book-detail-fields">
+                <div><dt>匹配方式</dt><dd>${escapeHtml(getSearchLevelLabel(fallbackBook?.search_level))}</dd></div>
+                <div><dt>OCR 置信度</dt><dd>${escapeHtml(formatPercent(fallbackBook?.ocr_confidence))}</dd></div>
+                <div><dt>书名相似度</dt><dd>${escapeHtml(formatPercent(fallbackBook?.title_similarity))}</dd></div>
+            </dl>
+        </section>
+        <section class="book-detail-summary book-detail-ai">
+            <div class="book-detail-ai__head">
+                <h3>AI 推荐</h3>
+                <button id="bookDetailRecommendBtn" type="button">${recommendation ? '重新生成' : '生成推荐'}</button>
+            </div>
+            <p id="bookDetailRecommendation">${escapeHtml(recommendation || '点击按钮生成这本书的推荐语')}</p>
+        </section>
+    `;
+    bookDetailBody.querySelector('img')?.addEventListener('error', event => {
+        event.currentTarget.parentElement?.classList.remove('has-cover');
+        event.currentTarget.remove();
+    }, { once: true });
+
+    const recommendationButton = document.getElementById('bookDetailRecommendBtn');
+    recommendationButton?.addEventListener('click', async () => {
+        recommendationButton.disabled = true;
+        recommendationButton.textContent = '生成中...';
+        const recommendationText = document.getElementById('bookDetailRecommendation');
+        try {
+            const result = await requestBookRecommendation(title, book.author || fallbackBook?.author);
+            if (context.recordId !== undefined && context.bookIndex !== undefined) {
+                await saveBookRecommendation(context.recordId, context.bookIndex, result);
+            }
+            fallbackBook.recommendation = result;
+            if (recommendationText) recommendationText.textContent = result;
+            recommendationButton.textContent = '重新生成';
+        } catch (error) {
+            if (recommendationText) recommendationText.textContent = error.message || '推荐生成失败，请稍后重试';
+            recommendationButton.textContent = '重试';
+        } finally {
+            recommendationButton.disabled = false;
+        }
+    });
+}
+
+async function openBookDetail(book, context = {}) {
+    if (!bookDetailDrawer || !bookDetailBody) return;
+    const libraryBookId = getLibraryBookId(book);
+    bookDetailDrawer.classList.add('is-open');
+    bookDetailDrawer.setAttribute('aria-hidden', 'false');
+    document.body.classList.add('book-detail-open');
+    bookDetailSource.textContent = libraryBookId ? '正在查询正式书库' : '未匹配正式书库';
+    bookDetailTitle.textContent = displayValue(book?.title, '图书详情');
+    bookDetailBody.innerHTML = '<div class="book-detail-loading">正在加载图书详情...</div>';
+
+    if (!libraryBookId) {
+        renderBookDetail(null, book, false, context);
+        return;
+    }
+
+    try {
+        const detail = await getBookDetail(libraryBookId);
+        renderBookDetail(detail, book, true, context);
+    } catch (error) {
+        renderBookDetail(null, book, false, context);
+        bookDetailSource.textContent = '正式书库详情暂不可用';
+        const notice = document.createElement('p');
+        notice.className = 'book-detail-notice';
+        notice.textContent = error.message || '图书详情加载失败';
+        bookDetailBody.prepend(notice);
+    }
 }
 
 function normalizeText(value) {
@@ -328,6 +465,43 @@ function loadBlobImage(blob) {
     });
 }
 
+function getDataUrlByteSize(dataUrl) {
+    return new TextEncoder().encode(String(dataUrl || '')).byteLength;
+}
+
+function resizeSnapshotCanvas(sourceCanvas, scale) {
+    const canvas = document.createElement('canvas');
+    canvas.width = Math.max(1, Math.round(sourceCanvas.width * scale));
+    canvas.height = Math.max(1, Math.round(sourceCanvas.height * scale));
+    const ctx = canvas.getContext('2d');
+    ctx.imageSmoothingEnabled = true;
+    ctx.imageSmoothingQuality = 'high';
+    ctx.drawImage(sourceCanvas, 0, 0, canvas.width, canvas.height);
+    return canvas;
+}
+
+function compressSnapshotCanvas(sourceCanvas, maxBytes = 52 * 1024) {
+    const qualitySteps = [0.68, 0.58, 0.48, 0.4, 0.34, 0.28];
+    let canvas = sourceCanvas;
+
+    for (let resizeCount = 0; resizeCount < 6; resizeCount += 1) {
+        for (const quality of qualitySteps) {
+            const dataUrl = canvas.toDataURL('image/jpeg', quality);
+            if (getDataUrlByteSize(dataUrl) <= maxBytes) return dataUrl;
+        }
+
+        const longSide = Math.max(canvas.width, canvas.height);
+        if (longSide <= 480) break;
+        canvas = resizeSnapshotCanvas(canvas, 0.82);
+    }
+
+    const fallback = canvas.toDataURL('image/jpeg', 0.24);
+    if (getDataUrlByteSize(fallback) > maxBytes) {
+        throw new Error('当前画面信息较多，截图压缩后仍超过保存限制');
+    }
+    return fallback;
+}
+
 async function captureCurrentScene(books) {
     const resultFrame = getLatestResultFrameBlob();
     if (!resultFrame && (!video.videoWidth || !video.videoHeight)) return '';
@@ -351,11 +525,13 @@ async function captureCurrentScene(books) {
     canvas.height = Math.round(sourceHeight * scale);
 
     const ctx = canvas.getContext('2d');
+    ctx.imageSmoothingEnabled = true;
+    ctx.imageSmoothingQuality = 'high';
     ctx.drawImage(source, 0, 0, canvas.width, canvas.height);
     books.forEach(book => drawSnapshotBox(ctx, book, canvas.width, canvas.height));
     if (source !== video && typeof source.close === 'function') source.close();
 
-    return canvas.toDataURL('image/jpeg', 0.72);
+    return compressSnapshotCanvas(canvas);
 }
 
 async function saveCurrentRecord() {
@@ -375,10 +551,14 @@ async function saveCurrentRecord() {
         showArError('保存失败', '无法读取本次识别对应的画面。', error.message || '请稍后重试。');
         return;
     }
-    saveRecognitionSnapshot(booksToSave, snapshot, targetTitle);
-    debugDiv.textContent = '已保存';
-    setTemporaryStatus('已保存');
-    await switchView('history');
+    try {
+        await saveRecognitionSnapshot(booksToSave, snapshot, targetTitle);
+        debugDiv.textContent = '已保存';
+        setTemporaryStatus('已保存');
+        await switchView('history');
+    } catch (error) {
+        showArError('保存失败', '识别结果未能写入搜索记录。', error.message || '请检查网络后重试。');
+    }
 }
 
 function renderQuickResults() {
@@ -434,31 +614,19 @@ function renderHistory() {
                 <div class="saved-record__meta">
                     <span>目标书籍</span>
                     <h3>${escapeHtml(item.target_title || '未设置目标')}</h3>
-                    <p>${escapeHtml(new Date(item.created_at).toLocaleString())} · ${item.total || 0} 本</p>
+                    <p>${escapeHtml(formatDateTime(item.created_at))} · ${item.total || 0} 本</p>
                 </div>
+                <button class="saved-record__delete" type="button" data-delete-record-id="${escapeHtml(item.id)}">删除</button>
             </div>
             <div class="saved-books" ${recordExpanded ? '' : 'hidden'}>
                 ${(item.books || []).map((book, bookIndex) => {
-                    const recommendationKey = `${item.id}:${bookIndex}`;
-                    const recommendationExpanded = expandedRecommendationKeys.has(recommendationKey);
-                    const recommendationPending = pendingRecommendationKeys.has(recommendationKey);
-                    const recommendationError = recommendationErrors.get(recommendationKey);
                     return `
                     <div class="saved-book${book.is_target ? ' is-target' : ''}">
-                        <button class="saved-book__title" type="button" data-record-id="${escapeHtml(item.id)}"
-                            data-book-index="${bookIndex}" aria-expanded="${recommendationExpanded}">
+                        <button class="saved-book__title" type="button" data-book-detail-record-id="${escapeHtml(item.id)}"
+                            data-book-detail-index="${bookIndex}">
                             <strong>${escapeHtml(book.title || '未知书名')}</strong>
-                            <span>${recommendationExpanded ? '收起 AI 推荐' : '查看 AI 推荐'}</span>
+                            <span aria-hidden="true">›</span>
                         </button>
-                        <div class="saved-book__detail" ${recommendationExpanded ? '' : 'hidden'}>
-                            <span>${escapeHtml(book.author || '作者未知')} · ${escapeHtml(getSearchLevelLabel(book.search_level))}</span>
-                            <span>OCR ${formatPercent(book.ocr_confidence)} · 相似度 ${formatPercent(book.title_similarity)}</span>
-                            <p class="saved-book__recommendation${recommendationPending ? ' is-loading' : ''}">
-                                ${recommendationPending
-                                    ? 'AI 正在生成推荐语...'
-                                    : escapeHtml(book.recommendation || recommendationError || '点击书名后生成 AI 推荐语')}
-                            </p>
-                        </div>
                     </div>
                 `}).join('')}
             </div>
@@ -475,6 +643,18 @@ function renderHistory() {
 }
 
 async function handleHistoryClick(event) {
+    const deleteButton = event.target.closest('[data-delete-record-id]');
+    if (deleteButton) {
+        try {
+            await deleteRecognitionHistory(deleteButton.dataset.deleteRecordId);
+            renderHistory();
+            renderQuickResults();
+        } catch (error) {
+            showArError('删除失败', '无法删除这条保存记录。', error.message || '请稍后重试。');
+        }
+        return;
+    }
+
     const snapshotButton = event.target.closest('.saved-record__snapshot');
     if (snapshotButton) {
         const recordId = snapshotButton.dataset.recordId;
@@ -484,40 +664,14 @@ async function handleHistoryClick(event) {
         return;
     }
 
-    const titleButton = event.target.closest('.saved-book__title');
-    if (!titleButton) return;
-
-    const recordId = titleButton.dataset.recordId;
-    const bookIndex = Number(titleButton.dataset.bookIndex);
-    const recommendationKey = `${recordId}:${bookIndex}`;
-    const record = getRecognitionHistory().find(item => item.id === recordId);
-    const book = record?.books?.[bookIndex];
-    if (!book?.title) return;
-
-    if (expandedRecommendationKeys.has(recommendationKey)) {
-        expandedRecommendationKeys.delete(recommendationKey);
-        renderHistory();
+    const detailButton = event.target.closest('[data-book-detail-record-id]');
+    if (detailButton) {
+        const recordId = detailButton.dataset.bookDetailRecordId;
+        const bookIndex = Number(detailButton.dataset.bookDetailIndex);
+        const record = getRecognitionHistory().find(item => item.id === recordId);
+        const book = record?.books?.[bookIndex];
+        if (book) await openBookDetail(book, { recordId, bookIndex });
         return;
-    }
-
-    expandedRecommendationKeys.add(recommendationKey);
-    if (book.recommendation || pendingRecommendationKeys.has(recommendationKey)) {
-        renderHistory();
-        return;
-    }
-
-    pendingRecommendationKeys.add(recommendationKey);
-    recommendationErrors.delete(recommendationKey);
-    renderHistory();
-    try {
-        const recommendation = await requestBookRecommendation(book.title, book.author);
-        saveBookRecommendation(recordId, bookIndex, recommendation);
-    } catch (error) {
-        recommendationErrors.set(recommendationKey, error.message || '生成失败，收起后可重新点击尝试');
-        showArError('推荐生成失败', `暂时无法生成《${book.title}》的推荐语。`, error.message || '请稍后重试。');
-    } finally {
-        pendingRecommendationKeys.delete(recommendationKey);
-        renderHistory();
     }
 }
 
@@ -525,6 +679,32 @@ function updateProfile() {
     document.getElementById('profileDeviceId').textContent = getDeviceId();
     document.getElementById('profileTargetTitle').textContent = targetTitle || '未设置';
     document.getElementById('profileHistoryCount').textContent = `${getRecognitionHistory().length} 条`;
+}
+
+async function loadDeviceProfile() {
+    const stateRow = document.getElementById('profileLoadState');
+    const state = stateRow?.querySelector('strong');
+    stateRow?.classList.remove('is-synced', 'is-error');
+    if (state) state.textContent = '正在加载';
+    try {
+        const device = await getDeviceDetail();
+        document.getElementById('profileDeviceId').textContent = displayValue(device?.device_id, getDeviceId());
+        document.getElementById('profileOsType').textContent = displayValue(device?.os_type);
+        document.getElementById('profileBrowserType').textContent = displayValue(device?.browser_type);
+        document.getElementById('profileCreatedAt').textContent = formatDateTime(device?.created_at);
+        document.getElementById('profileLastActiveAt').textContent = formatDateTime(device?.last_active_at);
+        if (state) state.textContent = '已同步';
+        stateRow?.classList.add('is-synced');
+    } catch (error) {
+        if (state) state.textContent = '暂未同步';
+        stateRow?.classList.add('is-error');
+        document.getElementById('profileDeviceId').textContent = getDeviceId();
+        document.getElementById('profileOsType').textContent = '未知';
+        document.getElementById('profileBrowserType').textContent = '未知';
+        document.getElementById('profileCreatedAt').textContent = '未知';
+        document.getElementById('profileLastActiveAt').textContent = '未知';
+        console.info('[BookWay] 设备详情接口暂不可用:', error.message);
+    }
 }
 
 async function switchView(name) {
@@ -545,9 +725,15 @@ async function switchView(name) {
     if (name === 'detect') {
         if (targetTitle && !detectActive) await startDetection();
     } else if (name === 'history') {
+        try {
+            await loadRecognitionHistory();
+        } catch (error) {
+            console.info('[BookWay] 搜索记录暂未同步:', error.message);
+        }
         renderHistory();
     } else if (name === 'profile') {
         updateProfile();
+        await loadDeviceProfile();
     }
 }
 
@@ -589,16 +775,29 @@ function bindSearch() {
 
 function bindPanelActions() {
     document.getElementById('historyList')?.addEventListener('click', handleHistoryClick);
-    document.getElementById('refreshHistoryBtn')?.addEventListener('click', renderHistory);
-    document.getElementById('clearHistoryBtn')?.addEventListener('click', () => {
+    document.getElementById('refreshHistoryBtn')?.addEventListener('click', async () => {
+        try {
+            await loadRecognitionHistory();
+            renderHistory();
+        } catch (error) {
+            showArError('刷新失败', '无法获取搜索记录。', error.message || '请稍后重试。');
+        }
+    });
+    document.getElementById('clearHistoryBtn')?.addEventListener('click', async () => {
         expandedHistoryRecords.clear();
         expandedRecommendationKeys.clear();
         pendingRecommendationKeys.clear();
         recommendationErrors.clear();
-        clearRecognitionHistory();
-        renderHistory();
-        renderQuickResults();
+        try {
+            await clearRecognitionHistory();
+            renderHistory();
+            renderQuickResults();
+        } catch (error) {
+            showArError('清空失败', '无法清空搜索记录。', error.message || '请稍后重试。');
+        }
     });
+    document.getElementById('closeBookDetailBtn')?.addEventListener('click', closeBookDetail);
+    document.getElementById('bookDetailBackdrop')?.addEventListener('click', closeBookDetail);
 }
 
 function bindRecognitionEvents() {
@@ -636,13 +835,16 @@ function bindRecognitionEvents() {
     });
 }
 
-function init() {
+async function init() {
     document.body.dataset.arView = 'detect';
 
     document.getElementById('arErrorClose')?.addEventListener('click', hideArError);
     document.getElementById('arErrorConfirm')?.addEventListener('click', hideArError);
     arErrorModal?.addEventListener('click', event => {
         if (event.target === arErrorModal) hideArError();
+    });
+    window.addEventListener('keydown', event => {
+        if (event.key === 'Escape' && bookDetailDrawer?.classList.contains('is-open')) closeBookDetail();
     });
 
     window.addEventListener('resize', checkOrientation);
@@ -657,6 +859,18 @@ function init() {
     renderHistory();
     updateProfile();
     showGuideIfNeeded();
+    try {
+        await registerOrUpdateDevice();
+    } catch (error) {
+        console.info('[BookWay] 设备信息暂未同步:', error.message);
+    }
+    try {
+        await loadRecognitionHistory();
+    } catch (error) {
+        console.info('[BookWay] 搜索记录暂未同步:', error.message);
+    }
+    renderHistory();
+    updateProfile();
 }
 
 window.addEventListener('beforeunload', () => {

@@ -69,25 +69,47 @@ Copyright (C) 2026 书途视界 All Rights Reserved.
         <div class="result-list" id="historyList"></div>
     </section>
 
-    <section class="app-view" id="view-profile" data-view="profile">
-        <div class="panel-head">
-            <h1>我的</h1>
-            <p>当前设备身份、通信方式与本地识别状态。</p>
+    <section class="app-view profile-view" id="view-profile" data-view="profile">
+        <div class="panel-head profile-head">
+            <div>
+                <h1>我的设备</h1>
+                <p>当前设备与使用概况</p>
+            </div>
+            <div class="profile-status" id="profileLoadState">
+                <span aria-hidden="true"></span>
+                <strong>等待加载</strong>
+            </div>
         </div>
         <div class="profile-grid">
-            <div class="info-row">
+            <div class="info-row info-row--wide">
                 <span>设备 ID</span>
                 <strong id="profileDeviceId">-</strong>
             </div>
             <div class="info-row">
-                <span>通信方式</span>
-                <strong>CPU WebSocket</strong>
+                <span>操作系统</span>
+                <strong id="profileOsType">未知</strong>
+            </div>
+            <div class="info-row">
+                <span>浏览器</span>
+                <strong id="profileBrowserType">未知</strong>
+            </div>
+            <div class="info-row">
+                <span>首次使用</span>
+                <strong id="profileCreatedAt">未知</strong>
+            </div>
+            <div class="info-row">
+                <span>最后活跃</span>
+                <strong id="profileLastActiveAt">未知</strong>
+            </div>
+            <div class="info-row">
+                <span>识别模式</span>
+                <strong>CPU 实时识别</strong>
             </div>
             <div class="info-row">
                 <span>当前目标</span>
                 <strong id="profileTargetTitle">未设置</strong>
             </div>
-            <div class="info-row">
+            <div class="info-row info-row--wide info-row--last">
                 <span>搜索记录</span>
                 <strong id="profileHistoryCount">0 条</strong>
             </div>
@@ -129,10 +151,26 @@ Copyright (C) 2026 书途视界 All Rights Reserved.
             <li>绿色框表示识别到的书，黄色框表示匹配到搜索目标。</li>
             <li>开启 AI 纠错后，系统会辅助修正难以匹配的 OCR 书名。</li>
             <li>点击“保存”会保存当前画面截图和本次识别结果，并跳转到记录页。</li>
-            <li>在记录页点击保存的图片可展开书名，再点击书名即可查看或生成 AI 推荐语。</li>
+            <li>在保存记录页点击图片可展开本次识别的书名；点击任一书名可查看图书详情，并在详情中生成 AI 推荐语。</li>
         </ul>
         <button id="arGuideStart" type="button">开始搜索</button>
     </div>
+</div>
+
+<div class="book-detail-drawer" id="bookDetailDrawer" aria-hidden="true">
+    <button class="book-detail-drawer__backdrop" id="bookDetailBackdrop" type="button" aria-label="关闭图书详情"></button>
+    <aside class="book-detail-drawer__panel" role="dialog" aria-modal="true" aria-labelledby="bookDetailTitle">
+        <div class="book-detail-drawer__head">
+            <div>
+                <span id="bookDetailSource">识别结果</span>
+                <h2 id="bookDetailTitle">图书详情</h2>
+            </div>
+            <button id="closeBookDetailBtn" type="button" aria-label="关闭图书详情">×</button>
+        </div>
+        <div class="book-detail-drawer__body" id="bookDetailBody">
+            <div class="book-detail-loading">正在加载图书详情...</div>
+        </div>
+    </aside>
 </div>
 
 <div class="bw-modal bw-error-dialog" id="arErrorModal">
