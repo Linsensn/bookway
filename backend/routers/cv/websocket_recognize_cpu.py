@@ -34,9 +34,6 @@ from schemas.cv_websocket_cpu import (
 
 router = APIRouter(tags=["视觉算法-CPU双向"])
 
-RECOMMENDATION_CACHE_TTL = 86400
-RECOMMENDATION_ERROR_SENTINEL = "__BOOKWAY_RECOMMENDATION_ERROR__"
-RECOMMENDATION_ERROR_TTL = 60
 OCR_RESULT_CACHE_TTL = 30.0
 OCR_NEW_TRACKS_PER_FRAME = 6
 OCR_MAX_CONCURRENCY = 2
@@ -48,12 +45,10 @@ def _spine_fingerprint(spine_img: np.ndarray) -> np.ndarray:
     resized = cv2.resize(gray, (16, 16), interpolation=cv2.INTER_AREA)
     return resized >= resized.mean()
 
-
 def _fingerprint_distance(first: np.ndarray, second: np.ndarray) -> float:
     if first.shape != second.shape:
         return 1.0
     return float(np.mean(first != second))
-
 
 async def _safe_send_json(websocket: WebSocket, ws_lock: asyncio.Lock, payload) -> bool:
     if websocket.application_state != WebSocketState.CONNECTED:
@@ -68,10 +63,8 @@ async def _safe_send_json(websocket: WebSocket, ws_lock: asyncio.Lock, payload) 
         except (RuntimeError, WebSocketDisconnect):
             return False
 
-
 def _normalize_book_title(value: str) -> str:
     return re.sub(r"[\s·•:：,，.。()（）\[\]【】《》<>_-]", "", value or "").lower()
-
 
 def _is_target_book(target_book: str, result_title: str) -> bool:
     normalized_target = _normalize_book_title(target_book)
@@ -82,70 +75,12 @@ def _is_target_book(target_book: str, result_title: str) -> bool:
         return True
     return difflib.SequenceMatcher(None, normalized_target, normalized_result).ratio() >= 0.9
 
-
-async def _generate_and_cache_recommendation(redis_client, llm_engine, cache_key, lock_key, title, author):
-    try:
-        recommendation = await llm_engine.generate_recommendation(title, author)
-        if recommendation:
-            await redis_client.set(cache_key, recommendation, ex=RECOMMENDATION_CACHE_TTL)
-    except Exception as e:
-        logger.warning(f"[WebSocket-CPU] 生成《{title}》推荐语失败: {e}")
-        try:
-            await redis_client.set(
-                cache_key,
-                RECOMMENDATION_ERROR_SENTINEL,
-                ex=RECOMMENDATION_ERROR_TTL
-            )
-        except Exception as cache_error:
-            logger.warning(f"[WebSocket-CPU] 写入推荐失败状态失败: {cache_error}")
-    finally:
-        try:
-            await redis_client.delete(lock_key)
-        except Exception as e:
-            logger.warning(f"[WebSocket-CPU] 清理推荐语缓存锁失败: {e}")
-
-
-async def _get_or_schedule_recommendation(app_state, title, author):
-    redis_client = app_state.redis
-    llm_engine = getattr(app_state, "llm_engine", None)
-    if not llm_engine or not title:
-        return "", "disabled"
-
-    title_hash = hashlib.sha256(title.strip().encode("utf-8")).hexdigest()
-    cache_key = f"book:recommendation:{title_hash}"
-    lock_key = f"{cache_key}:lock"
-
-    try:
-        cached = await redis_client.get(cache_key)
-        if cached:
-            if cached == RECOMMENDATION_ERROR_SENTINEL:
-                return "", "error"
-            return cached, "ready"
-
-        acquired = await redis_client.set(lock_key, "1", ex=30, nx=True)
-        if acquired:
-            asyncio.create_task(
-                _generate_and_cache_recommendation(
-                    redis_client,
-                    llm_engine,
-                    cache_key,
-                    lock_key,
-                    title,
-                    author
-                )
-            )
-    except Exception as e:
-        logger.warning(f"[WebSocket-CPU] 推荐语缓存访问失败: {e}")
-
-    return "", "generating"
-
 @router.websocket("/websocket/recognize/cpu")
 async def websocket_recognize_cpu(
     websocket: WebSocket,
     is_active: bool = Query(True, description="是否开启处理"),
     target_book: str = Query("", description="用户设定的目标搜寻书名"),
     enable_llm_correction: bool = Query(True, description="是否允许当前连接使用LLM进行OCR纠错"),
-    enable_llm_recommendation: bool = Query(True, description="是否为命中的目标书生成LLM推荐语")
 ):
     # 接受 WebSocket 握手连接
     await websocket.accept()
@@ -227,6 +162,7 @@ async def websocket_recognize_cpu(
             stable_track_ids = {det["track_id"] for det in tracked_ar_list if "track_id" in det}
             stable_ar_list = []
             stable_tensors = []
+
             for idx, ar in enumerate(ar_raw_list):
                 if ar.get("track_id") in stable_track_ids:
                     stable_ar_list.append(ar)
@@ -298,23 +234,6 @@ async def websocket_recognize_cpu(
                         cached_entry = recognition_cache.get(track_id)
                         if cached_entry and (time.monotonic() - cached_entry[0]) <= OCR_RESULT_CACHE_TTL:
                             cached_data = cached_entry[2]
-                            if cached_data.is_target and enable_llm_recommendation \
-                                    and cached_data.recommendation_status != "ready":
-                                recommendation, recommendation_status = await _get_or_schedule_recommendation(
-                                    websocket.app.state,
-                                    cached_data.title,
-                                    cached_data.author
-                                )
-                                cached_data = cached_data.model_copy(update={
-                                    "recommendation": recommendation,
-                                    "recommendation_status": recommendation_status
-                                })
-                                recognition_cache[track_id] = (
-                                    time.monotonic(),
-                                    ar_coord["content_fingerprint"],
-                                    cached_data
-                                )
-
                             proc_event = WSProcessingEvent(
                                 index=idx + 1,
                                 book_id=track_id,
@@ -331,7 +250,6 @@ async def websocket_recognize_cpu(
                             try:
                                 safe_title = re.sub(r'[\\/*?:"<>|]', "_", title_text) or "未识别"
                                 filename = f"ocr_{int(time.time()*1000)}_{idx+1}_{safe_title}_{ocr_conf:.2f}.jpg"
-                                # 【修正3】：将同步磁盘 IO 推入线程池
                                 await asyncio.to_thread(cv2.imwrite, os.path.join(save_dir, filename), spine_img)
                             except Exception as e:
                                 logger.warning(f"[WS-CPU Debug] OCR 裁切图保存失败: {e}")
@@ -347,7 +265,7 @@ async def websocket_recognize_cpu(
                             llm_engine=getattr(websocket.app.state, "llm_engine", None)
                         )
 
-                        # 极速检索 (涵盖 Redis, DB 和 LLM)
+                        # 三级检索引擎
                         search_result = await book_search_engine.triple_stage_search(
                             ocr_text=title_text,
                             device_id=device_id,
@@ -358,30 +276,18 @@ async def websocket_recognize_cpu(
 
                         # 相似度与目标计算
                         sim_ratio = difflib.SequenceMatcher(None, title_text, search_result.title).ratio()
-                        is_target_flag = False
-                        if target_book:
-                            is_target_flag = _is_target_book(target_book, search_result.title)
-
-                        recommendation = search_result.recommendation
-                        recommendation_status = "ready" if recommendation else "idle"
-                        if is_target_flag and enable_llm_recommendation:
-                            recommendation, recommendation_status = await _get_or_schedule_recommendation(
-                                websocket.app.state,
-                                search_result.title,
-                                search_result.author
-                            )
+                        is_target_flag = _is_target_book(target_book, search_result.title) if target_book else False
 
                         proc_data = WSProcessingData(
+                            matched_book_id=search_result.matched_book_id,
                             title=search_result.title,
                             author=search_result.author,
-                            cover_url=search_result.cover_url,
-                            recommendation=recommendation,
-                            recommendation_status=recommendation_status,
                             ocr_confidence=ocr_conf,
                             search_level=search_result.search_level,
                             title_similarity=round(sim_ratio, 4),
                             is_target=is_target_flag 
                         )
+
                         recognition_cache[track_id] = (
                             time.monotonic(),
                             ar_coord["content_fingerprint"],
@@ -405,10 +311,10 @@ async def websocket_recognize_cpu(
                         if book_db_gen is not None:
                             book_db_gen.close()
 
+                # 清理过期缓存
                 now_monotonic = time.monotonic()
                 recognition_cache = {
-                    track_id: entry
-                    for track_id, entry in recognition_cache.items()
+                    t_id: entry for t_id, entry in recognition_cache.items()
                     if (now_monotonic - entry[0]) <= OCR_RESULT_CACHE_TTL
                 }
 

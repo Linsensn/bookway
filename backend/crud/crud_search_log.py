@@ -9,10 +9,10 @@ Copyright (C) 2026 书途视界 All Rights Reserved.
 """
 
 from sqlalchemy.orm import Session
-from schemas.search_log import SearchLogStatsResponse, KeywordStat
+from schemas.schema_search_log import SearchLogStatsResponse, KeywordStat, SearchLogCreateRequest
 from sqlalchemy import func, desc
 from typing import Optional, Tuple, List, Dict, Any
-from models.search_log import SearchLog, SearchResultType
+from models.search_log import SearchLog
 
 def get_logs(
     db: Session, 
@@ -20,7 +20,6 @@ def get_logs(
     page_size: int, 
     device_id: Optional[str] = None, 
     is_success: Optional[bool] = None, 
-    result_type: Optional[str] = None
 ) -> Tuple[int, List[SearchLog]]:
     """
     获取搜索日志列表，支持分页和多条件过滤
@@ -31,7 +30,6 @@ def get_logs(
         page_size (int): 每页数量
         device_id (Optional[str]): 设备 ID
         is_success (Optional[bool]): 是否成功
-        result_type (Optional[str]): 结果类型
     
     Returns:
         Tuple[int, List[SearchLog]]: 返回总数量和搜索日志列表
@@ -47,8 +45,6 @@ def get_logs(
         query = query.filter(SearchLog.device_id == device_id)
     if is_success is not None:
         query = query.filter(SearchLog.is_success == is_success)
-    if result_type:
-        query = query.filter(SearchLog.result_type == SearchResultType(result_type))
         
     total = query.count()
     
@@ -110,10 +106,6 @@ def get_stats(db: Session) -> SearchLogStatsResponse:
     success_count = db.query(SearchLog).filter(SearchLog.is_success == True).count()
     success_rate = round((success_count / total_logs) * 100, 2)
 
-    # 计算大模型命中率 (result_type = LLM)
-    llm_hit_count = db.query(SearchLog).filter(SearchLog.result_type == SearchResultType.LLM).count()
-    llm_hit_rate = round((llm_hit_count / total_logs) * 100, 2)
-
     # 提取热门搜索词 Top 10 (按 keyword 分组统计并按数量倒序)
     top_keywords_query = (
         db.query(
@@ -137,7 +129,34 @@ def get_stats(db: Session) -> SearchLogStatsResponse:
 
     return SearchLogStatsResponse(
         avg_process_time_ms=avg_process_time_ms,
-        llm_hit_rate=llm_hit_rate,
         success_rate=success_rate,
         top_keywords=top_keywords
     )
+
+def create_search_log(db: Session, log_data: SearchLogCreateRequest) -> SearchLog:
+    """
+    创建搜索日志记录
+    
+    Args:
+        db (Session): 数据库会话对象
+        log_data (SearchLogCreateRequest): 搜索日志创建数据
+        
+    Returns:
+        SearchLog: 创建成功的日志对象
+    """
+    new_log = SearchLog(**log_data.model_dump())
+    db.add(new_log)
+    db.commit()
+    db.refresh(new_log)
+    return new_log
+
+def delete_search_log(db: Session, log: SearchLog):
+    """
+    删除搜索日志记录
+    
+    Args:
+        db (Session): 数据库会话对象
+        log (SearchLog): 要删除的日志对象
+    """
+    db.delete(log)
+    db.commit()

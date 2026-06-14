@@ -82,8 +82,8 @@ class BookResponse(BaseModel):
     """
     id: int = Field(..., description="书籍ID")
     title: str = Field(..., description="书籍标题")
-    author: str = Field(..., description="书籍作者")
-    isbn: Optional[str] = Field(default=None, description="书籍ISBN")
+    author: Optional[str] = Field(..., description="书籍作者")
+    isbn: Optional[str] = Field(..., description="书籍ISBN")
     publisher: Optional[str] = Field(default=None, description="书籍出版社")
     publish_date: Optional[date] = Field(default=None, description="书籍出版日期")
     cover_url: Optional[str] = Field(default=None, description="书籍封面图片URL")

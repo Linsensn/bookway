@@ -15,8 +15,10 @@ import { stopArrowAnimation } from './arrow.js'
 export const API_CONFIG = {
     url: '/api/v1/cv/websocket/recognize/cpu',
     recommendationUrl: '/api/v1/llm/recommend',
+    bookDetailUrl: '/api/v1/device/books',
+    deviceDetailUrl: '/api/v1/device/devices',
+    searchLogUrl: '/api/v1/device/search-logs',
     interval: 60,
-    historyKey: 'bookway_cpu_ws_history',
     maxHistory: 12
 };
 
@@ -40,6 +42,80 @@ let connectionOptions = {
 };
 
 const deviceId = getDeviceId();
+const bookDetailCache = new Map();
+let historyCache = [];
+
+async function requestJson(url, options = {}) {
+    const response = await fetch(url, {
+        ...options,
+        headers: {
+            'X-Device-ID': deviceId,
+            ...(options.headers || {})
+        }
+    });
+
+    let payload;
+    try {
+        payload = await response.json();
+    } catch {
+        throw new Error(`服务返回了无法解析的数据（${response.status}）`);
+    }
+
+    if (!response.ok || payload.success === false) {
+        throw new Error(payload.message || `请求失败（${response.status}）`);
+    }
+    return payload.data;
+}
+
+export async function getBookDetail(bookId) {
+    if (bookId === null || bookId === undefined || bookId === '') {
+        throw new Error('该识别结果未匹配正式书库');
+    }
+    const cacheKey = String(bookId);
+    if (bookDetailCache.has(cacheKey)) return bookDetailCache.get(cacheKey);
+
+    const detail = await requestJson(`${API_CONFIG.bookDetailUrl}/${encodeURIComponent(cacheKey)}`);
+    bookDetailCache.set(cacheKey, detail);
+    return detail;
+}
+
+export function getDeviceDetail() {
+    return requestJson(`${API_CONFIG.deviceDetailUrl}/${encodeURIComponent(deviceId)}`);
+}
+
+function getDeviceEnvironment() {
+    const ua = navigator.userAgent || '';
+    const osType = /Android\s([\d.]+)/i.test(ua)
+        ? `Android ${RegExp.$1}`
+        : /iPhone OS ([\d_]+)/i.test(ua)
+            ? `iOS ${RegExp.$1.replace(/_/g, '.')}`
+            : /Windows NT 10\.0/i.test(ua)
+                ? 'Windows 10/11'
+                : /Mac OS X ([\d_]+)/i.test(ua)
+                    ? `macOS ${RegExp.$1.replace(/_/g, '.')}`
+                    : navigator.platform || '未知';
+    const browserType = /Edg\/([\d.]+)/i.test(ua)
+        ? `Edge ${RegExp.$1}`
+        : /Chrome\/([\d.]+)/i.test(ua)
+            ? `Chrome ${RegExp.$1}`
+            : /Firefox\/([\d.]+)/i.test(ua)
+                ? `Firefox ${RegExp.$1}`
+                : /Version\/([\d.]+).*Safari/i.test(ua)
+                    ? `Safari ${RegExp.$1}`
+                    : '未知';
+    return { os_type: osType.slice(0, 50), browser_type: browserType.slice(0, 50) };
+}
+
+export function registerOrUpdateDevice() {
+    return requestJson(API_CONFIG.deviceDetailUrl, {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({
+            device_id: deviceId,
+            ...getDeviceEnvironment()
+        })
+    });
+}
 
 function setText(id, text) {
     const el = document.getElementById(id);
@@ -62,46 +138,67 @@ function emitRecognitionEvent(detail) {
     window.dispatchEvent(new CustomEvent('bookway:recognition', { detail }));
 }
 
-function readHistory() {
-    try {
-        return JSON.parse(localStorage.getItem(API_CONFIG.historyKey) || '[]');
-    } catch {
-        return [];
-    }
+function mapSearchLog(log) {
+    return {
+        id: String(log.id),
+        device_id: log.device_id,
+        created_at: log.created_at,
+        target_title: log.search_keyword || '',
+        total: log.total_books || 0,
+        snapshot: log.snapshot || '',
+        process_time_ms: log.process_time_ms,
+        books: Array.isArray(log.recognized_books) ? log.recognized_books : []
+    };
 }
 
-function writeHistory(history) {
-    const nextHistory = history.slice(0, API_CONFIG.maxHistory);
-    localStorage.setItem(API_CONFIG.historyKey, JSON.stringify(nextHistory));
-    emitRecognitionEvent({ type: 'history', history: nextHistory });
+function updateHistoryCache(history) {
+    historyCache = history.slice(0, API_CONFIG.maxHistory);
+    emitRecognitionEvent({ type: 'history', history: getRecognitionHistory() });
 }
 
-export function saveRecognitionSnapshot(books, snapshot, targetTitle = '') {
+export async function loadRecognitionHistory() {
+    const query = new URLSearchParams({ page: '1', page_size: String(API_CONFIG.maxHistory) });
+    const page = await requestJson(`${API_CONFIG.searchLogUrl}/list?${query}`);
+    updateHistoryCache((page?.list || []).map(mapSearchLog));
+    return getRecognitionHistory();
+}
+
+export async function saveRecognitionSnapshot(books, snapshot, targetTitle = '') {
     const completedBooks = books.filter(book => book.title && book.title !== '识别中');
-    if (!completedBooks.length) return;
-
-    const history = readHistory();
-    history.unshift({
-        id: `${Date.now()}_${Math.random().toString(16).slice(2)}`,
+    if (!completedBooks.length) return null;
+    const environment = getDeviceEnvironment();
+    const payload = {
         device_id: deviceId,
-        created_at: new Date().toISOString(),
-        target_title: targetTitle,
-        total: completedBooks.length,
+        search_keyword: targetTitle || null,
         snapshot,
-        books: completedBooks.map(book => ({
+        ...environment,
+        is_success: true,
+        target_found: completedBooks.some(book => book.is_target === true),
+        total_books: completedBooks.length,
+        recognized_books: completedBooks.map(book => ({
             book_id: book.book_id,
+            matched_book_id: book.matched_book_id ?? null,
             title: book.title,
             author: book.author,
-            cover_url: book.cover_url,
             recommendation: book.recommendation,
             yolo_confidence: book.yolo_confidence,
             ocr_confidence: book.ocr_confidence,
             search_level: book.search_level,
             title_similarity: book.title_similarity,
-            is_target: book.is_target
+            is_target: book.is_target,
+            normalized_x: book.normalized_x,
+            normalized_y: book.normalized_y,
+            normalized_w: book.normalized_w,
+            normalized_h: book.normalized_h
         }))
+    };
+    const saved = await requestJson(API_CONFIG.searchLogUrl, {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify(payload)
     });
-    writeHistory(history);
+    updateHistoryCache([mapSearchLog(saved), ...historyCache]);
+    return saved;
 }
 
 export async function requestBookRecommendation(bookTitle, author = '未知') {
@@ -133,14 +230,16 @@ export async function requestBookRecommendation(bookTitle, author = '未知') {
     return recommendation;
 }
 
-export function saveBookRecommendation(recordId, bookIndex, recommendation) {
-    const history = readHistory();
-    const record = history.find(item => item.id === recordId);
+export async function saveBookRecommendation(recordId, bookIndex, recommendation) {
+    const record = historyCache.find(item => item.id === String(recordId));
     const book = record?.books?.[bookIndex];
-    if (!book) return;
+    if (!book) return null;
 
-    book.recommendation = recommendation;
-    writeHistory(history);
+    record.books = record.books.map((item, index) => (
+        index === bookIndex ? { ...item, recommendation } : { ...item }
+    ));
+    updateHistoryCache(historyCache);
+    return record;
 }
 
 function scheduleNextFrame() {
@@ -180,6 +279,12 @@ function mergeProcessingEvent(payload) {
 
     const previous = currentBooks[idx];
     const incoming = payload.data || {};
+    const matchedBookId = incoming.matched_book_id
+        ?? incoming.library_book_id
+        ?? incoming.book_id
+        ?? previous.matched_book_id
+        ?? previous.library_book_id
+        ?? null;
     const recommendation = incoming.recommendation
         || previous.recommendation
         || recommendationByTitle.get(incoming.title)
@@ -189,6 +294,7 @@ function mergeProcessingEvent(payload) {
         ...currentBooks[idx],
         ...incoming,
         recommendation,
+        matched_book_id: matchedBookId,
         is_target: incoming.is_target === true,
         book_id: payload.book_id
     };
@@ -381,10 +487,33 @@ export function getLatestResultFrameBlob() {
 }
 
 export function getRecognitionHistory() {
-    return readHistory();
+    return historyCache.map(record => ({
+        ...record,
+        books: (record.books || []).map(book => ({ ...book }))
+    }));
 }
 
-export function clearRecognitionHistory() {
-    localStorage.removeItem(API_CONFIG.historyKey);
-    emitRecognitionEvent({ type: 'history', history: [] });
+export async function deleteRecognitionHistory(recordId) {
+    await requestJson(`${API_CONFIG.searchLogUrl}/${encodeURIComponent(recordId)}`, {
+        method: 'DELETE'
+    });
+    updateHistoryCache(historyCache.filter(item => item.id !== String(recordId)));
+}
+
+export async function clearRecognitionHistory() {
+    const batchSize = 100;
+    while (true) {
+        const query = new URLSearchParams({ page: '1', page_size: String(batchSize) });
+        const page = await requestJson(`${API_CONFIG.searchLogUrl}/list?${query}`);
+        const records = page?.list || [];
+        if (!records.length) break;
+
+        await Promise.all(records.map(record => (
+            requestJson(`${API_CONFIG.searchLogUrl}/${encodeURIComponent(record.id)}`, {
+                method: 'DELETE'
+            })
+        )));
+        if (records.length < batchSize) break;
+    }
+    updateHistoryCache([]);
 }

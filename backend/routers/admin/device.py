@@ -21,7 +21,7 @@ from utils.deps import get_db, get_current_admin
 
 router = APIRouter(tags=["设备管理"])
 
-@router.get("/devices", summary="获取设备列表", response_model=ResponseModel[PageResult[DeviceResponse]], dependencies=[Depends(get_current_admin)])
+@router.get("/devices/list", summary="获取设备列表", response_model=ResponseModel[PageResult[DeviceResponse]], dependencies=[Depends(get_current_admin)])
 async def get_devices(page: int = 1, page_size: int = 20, db: Session = Depends(get_db)):
     """
     获取设备列表并返回分页结果
