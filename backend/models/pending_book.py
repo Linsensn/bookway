@@ -45,6 +45,7 @@ class PendingBook(BaseModel):
         summary (str): 大模型生成的图书简介
         category_id (int): 分类ID
         status (enum): 审核状态，pending/approved/rejected
+        scan_count (int): 同一关键词被扫描识别的次数
         rejected_reason (str): 驳回原因
         search_keyword (str): 触发此记录的搜索关键词
         device_id (str): 触发此记录的设备ID
@@ -62,6 +63,7 @@ class PendingBook(BaseModel):
     category_id = Column(Integer, ForeignKey("categories.id"), nullable=True, comment="分类ID")
     category = relationship("Category", back_populates="pending_books")
     status = Column(Enum(PendingBookStatus), default=PendingBookStatus.PENDING, comment="审核状态")
+    scan_count = Column(Integer, default=1, nullable=False, comment="同一关键词被扫描识别的次数")
     rejected_reason = Column(Text, nullable=True, comment="驳回原因")
     search_keyword = Column(String(255), nullable=True, comment="触发搜索关键词")
     device_id = Column(String(64), nullable=True, index=True, comment="设备ID")

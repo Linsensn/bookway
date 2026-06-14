@@ -12,7 +12,6 @@ from sqlalchemy import Column, Integer, String, Text, Float, Boolean, Enum
 from models.base import BaseModel
 import enum
 
-
 class SearchResultType(str, enum.Enum):
     """
     检索结果类型枚举

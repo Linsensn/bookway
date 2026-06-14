@@ -70,8 +70,8 @@ BookWay/
     > **环境配置必做**：请下载最新的 ONNX 模型文件，并手动将其放置于 `backend\algorithm\weights\yolov8n` 目录下。若遗漏此步，本地启动测试时将触发 `FileNotFoundError` 报错。
   * **[YOLO 训练数据集下载，名字：split_title_yolo_data.zip](https://pan.baidu.com/s/12aTXRGzGF7r3RiD-5bSS_A?pwd=td6d)**（提取码：`td6d`）
     > **数据研究支撑**：包含最新的书脊书名目标检测标注数据。仅在需本地重新训练模型或进行精度指标（mAP）评估时下载使用。
-  * **[OCR(仅REC) 权重文件下载，名字：ppocr_mobilev4_rec_book_title_v2.zip](https://pan.baidu.com/s/1LbIIpIiEO29h-hhA8fp51Q?pwd=x6cg)**（提取码：`x6cg`）
-    > **环境配置必做**：请下载最新的模型文件压缩包，解压后把三个文件手动将其放置于 `backend\algorithm\weights\paddle_ocr` 目录下。若遗漏此步，本地启动测试时将触发 `FileNotFoundError` 报错
+  * **[OCR(仅REC) 权重文件下载，名字：paddle_ocr.zip](https://pan.baidu.com/s/14Nyu1PNjS_mjMFZnf96Svw?pwd=vwdh)**（提取码：`vwdh`）
+    > **环境配置必做**：请下载最新的模型文件压缩包（包括cpu+gpu+文字解析文件），解压后把三个文件手动将其放置于 `backend\algorithm\weights\paddle_ocr` 目录下。若遗漏此步，本地启动测试时将触发 `FileNotFoundError` 报错
   * **[OCR 训练数据集下载，名字：rec_data.zip](https://pan.baidu.com/s/1FpN2Y-gb3Cr0uwqG_KLl6w?pwd=yws8)**（ 提取码:`yws8`）
     > **数据研究支撑**：包含最新的书脊书名标注数据。仅在需本地重新训练模型或进行精度指标（mAP）评估时下载使用。
 

@@ -17,9 +17,6 @@ services:
         build:
             context: .
             dockerfile: ./deploy/Dockerfile.dev.cpu  # 指向专用的开发镜像
-            # args:
-            #     # 仅在本地开发构建时，将 PADDLE_PKG 覆盖为 GPU 版本
-            #     PADDLE_PKG: "paddlepaddle-gpu==2.6.0"
         image: ccr.ccs.tencentyun.com/bookway-studio/bookway-backend:latest
         container_name: bookway-backend-dev
         # 挂载本地代码后，启用 FastAPI/Uvicorn 的热重载机制
@@ -30,6 +27,7 @@ services:
             - REDIS_HOST=redis
             - MODEL_PATH=/app/algorithm/weights
             - PYTHONUNBUFFERED=1
+            - USE_GPU=false
         env_file:
             - .env.dev
         volumes:

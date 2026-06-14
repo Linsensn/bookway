@@ -63,3 +63,14 @@ class AdminResponse(BaseModel):
     last_login_at: Optional[datetime]
 
     model_config = ConfigDict(from_attributes=True)
+
+class AdminChangePasswordRequest(BaseModel):
+    """
+    管理员修改密码请求的数据验证模型
+    
+    attributes:
+        old_password: 旧密码，必填
+        new_password: 新密码，必填，长度限制至少 6 字符
+    """
+    old_password: str = Field(..., description="当前使用的旧密码")
+    new_password: str = Field(..., min_length=6, description="新设定的密码")

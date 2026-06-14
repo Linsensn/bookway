@@ -56,6 +56,8 @@ class ErrorCode(int, Enum):
         ADMIN_ALREADY_EXISTS (int): 20007, 该用户名已被占用。
         CANT_DELETE_SELF (int): 20008, 系统禁止删除当前登录的账号。
         ADMIN_PERMISSION_DENIED (int): 20009, 管理员权限不足，拒绝访问。
+        PASSWORD_INCORRECT (int): 20010, 管理员密码错误。
+        NEW_PASSWORD_SAME_AS_OLD (int): 20011, 新密码不能与旧密码相同。
 
         BOOK_NOT_EXISTS (int): 20110, 书籍不存在。
         BOOK_ALREADY_EXISTS (int): 20111, 书籍已存在。
@@ -92,6 +94,8 @@ class ErrorCode(int, Enum):
     ADMIN_ALREADY_EXISTS = 20007
     CANT_DELETE_SELF = 20008
     ADMIN_PERMISSION_DENIED = 20009
+    PASSWORD_INCORRECT = 20010
+    NEW_PASSWORD_SAME_AS_OLD = 20011
 
     BOOK_NOT_EXISTS = 20101
     BOOK_ALREADY_EXISTS = 20102
@@ -131,7 +135,8 @@ ERROR_MESSAGES = {
     ErrorCode.ADMIN_ALREADY_EXISTS: "管理员用户名已存在",
     ErrorCode.CANT_DELETE_SELF: "系统禁止删除当前登录的账号",
     ErrorCode.ADMIN_PERMISSION_DENIED: "管理员权限不足，拒绝访问",
-
+    ErrorCode.PASSWORD_INCORRECT: "管理员密码错误",
+    ErrorCode.NEW_PASSWORD_SAME_AS_OLD: "新密码不能与旧密码相同",
     ErrorCode.BOOK_NOT_EXISTS: "书籍不存在",
     ErrorCode.BOOK_ALREADY_EXISTS: "书籍已存在",
 
