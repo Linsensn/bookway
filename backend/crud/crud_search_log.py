@@ -9,7 +9,7 @@ Copyright (C) 2026 书途视界 All Rights Reserved.
 """
 
 from sqlalchemy.orm import Session
-from schemas.schema_search_log import SearchLogStatsResponse, KeywordStat
+from schemas.schema_search_log import SearchLogStatsResponse, KeywordStat, SearchLogCreateRequest
 from sqlalchemy import func, desc
 from typing import Optional, Tuple, List, Dict, Any
 from models.search_log import SearchLog
@@ -132,3 +132,31 @@ def get_stats(db: Session) -> SearchLogStatsResponse:
         success_rate=success_rate,
         top_keywords=top_keywords
     )
+
+def create_search_log(db: Session, log_data: SearchLogCreateRequest) -> SearchLog:
+    """
+    创建搜索日志记录
+    
+    Args:
+        db (Session): 数据库会话对象
+        log_data (SearchLogCreateRequest): 搜索日志创建数据
+        
+    Returns:
+        SearchLog: 创建成功的日志对象
+    """
+    new_log = SearchLog(**log_data.model_dump())
+    db.add(new_log)
+    db.commit()
+    db.refresh(new_log)
+    return new_log
+
+def delete_search_log(db: Session, log: SearchLog):
+    """
+    删除搜索日志记录
+    
+    Args:
+        db (Session): 数据库会话对象
+        log (SearchLog): 要删除的日志对象
+    """
+    db.delete(log)
+    db.commit()
