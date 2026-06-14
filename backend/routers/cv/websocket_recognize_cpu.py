@@ -81,7 +81,6 @@ async def websocket_recognize_cpu(
     is_active: bool = Query(True, description="是否开启处理"),
     target_book: str = Query("", description="用户设定的目标搜寻书名"),
     enable_llm_correction: bool = Query(True, description="是否允许当前连接使用LLM进行OCR纠错"),
-    enable_llm_recommendation: bool = Query(True, description="是否为命中的目标书生成LLM推荐语")
 ):
     # 接受 WebSocket 握手连接
     await websocket.accept()
