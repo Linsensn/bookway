@@ -11,6 +11,7 @@ Copyright (C) 2026 书途视界 All Rights Reserved.
 from fastapi import APIRouter, Depends, HTTPException, Request
 from fastapi.security import OAuth2PasswordRequestForm
 from sqlalchemy.orm import Session
+from pydantic import BaseModel, Field
 
 from crud import crud_admin
 from models.admin import Admin
@@ -21,6 +22,17 @@ from utils.deps import get_db, get_current_admin
 from utils.security import verify_password, create_access_token
 
 router = APIRouter(tags=["管理员后台"])
+
+class ChangePasswordRequest(BaseModel):
+    """
+    修改密码请求的数据验证模型
+    
+    attributes:
+        old_password: 原密码，必填
+        new_password: 新密码，必填，长度限制至少 6 字符
+    """
+    old_password: str = Field(..., description="原密码")
+    new_password: str = Field(..., min_length=6, description="新密码，至少6位")
 
 @router.post("/login", summary="管理员登录接口")
 def login_for_access_token(
@@ -80,3 +92,33 @@ def logout():
     """
     # 目前仅做拦截验证，前端收到 200 成功响应后，自行清空缓存跳转登录页
     return success(message="登出成功，欢迎下次回来")
+
+@router.post("/password", 
+             summary="修改密码接口", 
+             response_model=ResponseModel,
+             dependencies=[Depends(get_current_admin)])
+def change_password(
+    request: ChangePasswordRequest,
+    db: Session = Depends(get_db),
+    current_admin: Admin = Depends(get_current_admin)
+):
+    """
+    修改当前登录管理员的密码。
+    
+    Args:
+        request (ChangePasswordRequest): 修改密码请求数据，包含原密码和新密码
+        db (Session): 数据库会话
+        current_admin (Admin): 当前登录的管理员对象
+    
+    Returns:
+        ResponseModel: 包含操作结果的响应
+    
+    Raises:
+        HTTPException: 当原密码错误时抛出 400 错误
+    """
+    success_flag = crud_admin.change_admin_password(db, current_admin, request.old_password, request.new_password)
+    
+    if not success_flag:
+        raise HTTPException(status_code=400, detail="原密码错误")
+    
+    return success(message="密码修改成功")

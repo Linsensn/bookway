@@ -36,15 +36,17 @@ Copyright (C) 2026 书途视界 All Rights Reserved.
 @Notes   : 数据存储于localStorage，支持多管理员账号管理
 -->
 <div class="modal-overlay hidden" id="authModal">
-    <div class="modal-box" id="loginBox">
+    <div class="modal-box hidden" id="loginBox">
         <div class="modal-title">管理员登录</div>
         <div class="mb-3">
-            <label>账号</label>
+            <label>账号 <span style="color:red">*</span></label>
             <input type="text" class="form-control" id="loginUsername" placeholder="请输入管理员账号">
+            <div class="text-danger small mt-1 d-none" id="tip_loginUsername"></div>
         </div>
         <div class="mb-3">
-            <label>密码</label>
+            <label>密码 <span style="color:red">*</span></label>
             <input type="password" class="form-control" id="loginPassword" placeholder="请输入密码">
+            <div class="text-danger small mt-1 d-none" id="tip_loginPassword"></div>
         </div>
         <button class="btn btn-primary modal-btn" onclick="handleLogin()">登录系统</button>
         <div class="modal-switch">
@@ -54,21 +56,63 @@ Copyright (C) 2026 书途视界 All Rights Reserved.
     <div class="modal-box hidden" id="registerBox">
         <div class="modal-title">管理员注册</div>
         <div class="mb-3">
-            <label>账号</label>
+            <label>账号 <span style="color:red">*</span></label>
             <input type="text" class="form-control" id="regUsername" placeholder="请设置管理员账号">
+            <div class="text-danger small mt-1 d-none" id="tip_regUsername"></div>
         </div>
         <div class="mb-3">
-            <label>密码</label>
+            <label>密码 <span style="color:red">*</span></label>
             <input type="password" class="form-control" id="regPassword" placeholder="请设置密码">
+            <div class="text-danger small mt-1 d-none" id="tip_regPassword"></div>
         </div>
         <div class="mb-3">
-            <label>确认密码</label>
+            <label>确认密码 <span style="color:red">*</span></label>
             <input type="password" class="form-control" id="regConfirmPwd" placeholder="请再次输入密码">
+            <div class="text-danger small mt-1 d-none" id="tip_regConfirmPwd"></div>
         </div>
         <button class="btn btn-success modal-btn" onclick="handleRegister()">注册账号</button>
         <div class="modal-switch">
             已有账号？<a href="javascript:switchModal('login')">去登录</a>
         </div>
+    </div>
+</div>
+
+<!--
+@Section : 添加管理员弹窗
+@Usage   : 在管理员管理页面添加新成员
+@Notes   : 需要先登录才能使用
+-->
+<div class="modal-overlay hidden" id="addAdminModal">
+    <div class="modal-box">
+        <div class="modal-title">添加成员</div>
+        <div class="mb-3">
+            <label>账号 <span style="color:red">*</span></label>
+            <input type="text" class="form-control" id="addAdminUsername" placeholder="请设置管理员账号">
+            <div class="text-danger small mt-1 d-none" id="tip_addAdminUsername"></div>
+        </div>
+        <div class="mb-3">
+            <label>昵称</label>
+            <input type="text" class="form-control" id="addAdminNickname" placeholder="请设置昵称">
+        </div>
+        <div class="mb-3">
+            <label>密码 <span style="color:red">*</span></label>
+            <input type="password" class="form-control" id="addAdminPassword" placeholder="请设置密码（至少6位）">
+            <div class="text-danger small mt-1 d-none" id="tip_addAdminPassword"></div>
+        </div>
+        <div class="mb-3">
+            <label>确认密码 <span style="color:red">*</span></label>
+            <input type="password" class="form-control" id="addAdminConfirmPwd" placeholder="请再次输入密码">
+            <div class="text-danger small mt-1 d-none" id="tip_addAdminConfirmPwd"></div>
+        </div>
+        <div class="mb-3">
+            <label>角色 <span style="color:red">*</span></label>
+            <select class="form-control" id="addAdminRole">
+                <option value="manager">管理员</option>
+                <option value="admin">超级管理员</option>
+            </select>
+        </div>
+        <button class="btn btn-success modal-btn" onclick="handleAddAdmin()">确认添加</button>
+        <button class="btn btn-secondary modal-btn" onclick="hideElement('addAdminModal')">取消</button>
     </div>
 </div>
 
@@ -82,16 +126,19 @@ Copyright (C) 2026 书途视界 All Rights Reserved.
         <div class="modal-title" id="pendingBookModalTitle">待审核图书</div>
         <input type="hidden" id="pendingBookId">
         <div class="mb-3">
-            <label>图书名称</label>
+            <label>图书名称 <span style="color:red">*</span></label>
             <input type="text" class="form-control" id="pendingBookTitle">
+            <div class="text-danger small mt-1 d-none" id="tip_pendingBookTitle"></div>
         </div>
         <div class="mb-3">
-            <label>作者</label>
+            <label>作者 <span style="color:red">*</span></label>
             <input type="text" class="form-control" id="pendingBookAuthor">
+            <div class="text-danger small mt-1 d-none" id="tip_pendingBookAuthor"></div>
         </div>
         <div class="mb-3">
-            <label>ISBN</label>
+            <label>ISBN <span style="color:red">*</span></label>
             <input type="text" class="form-control" id="pendingBookIsbn">
+            <div class="text-danger small mt-1 d-none" id="tip_pendingBookIsbn"></div>
         </div>
         <div class="mb-3">
             <label>出版社</label>
@@ -101,9 +148,11 @@ Copyright (C) 2026 书途视界 All Rights Reserved.
             <label>出版日期</label>
             <input type="date" class="form-control" id="pendingBookPublishDate">
         </div>
+        <!-- 封面由地址输入改为文件上传 -->
         <div class="mb-3">
-            <label>封面地址</label>
-            <input type="url" class="form-control" id="pendingBookCoverUrl">
+            <label>图书封面 <span style="color:red">*</span></label>
+            <input type="file" class="form-control" id="pendingBookCoverFile" accept="image/*">
+            <div class="text-danger small mt-1 d-none" id="tip_pendingBookCoverFile"></div>
         </div>
         <div class="mb-3">
             <label>分类ID</label>
@@ -135,24 +184,32 @@ Copyright (C) 2026 书途视界 All Rights Reserved.
         <div class="modal-title">编辑图书信息</div>
         <input type="hidden" id="editBookId">
         <div class="mb-3">
-            <label>图书名称</label>
+            <label>图书名称 <span style="color:red">*</span></label>
             <input type="text" class="form-control" id="editBookName">
+            <div class="text-danger small mt-1 d-none" id="tip_editBookName"></div>
         </div>
         <div class="mb-3">
-            <label>作者</label>
+            <label>作者 <span style="color:red">*</span></label>
             <input type="text" class="form-control" id="editBookAuthor">
+            <div class="text-danger small mt-1 d-none" id="tip_editBookAuthor"></div>
         </div>
         <div class="mb-3">
-            <label>ISBN</label>
+            <label>ISBN <span style="color:red">*</span></label>
             <input type="text" class="form-control" id="editBookIsbn">
+            <div class="text-danger small mt-1 d-none" id="tip_editBookIsbn"></div>
         </div>
         <div class="mb-3">
             <label>出版社</label>
             <input type="text" class="form-control" id="editBookPublisher">
         </div>
         <div class="mb-3">
-            <label>库存数量</label>
-            <input type="number" class="form-control" id="editBookStock" placeholder="当前书籍接口暂无库存字段" disabled>
+            <label>修改图书封面 <span class="text-muted" style="font-size: 0.85em;">(不修改请留空)</span></label>
+            <input type="file" class="form-control" id="editBookCoverFile" accept="image/*">
+        </div>
+        <div class="mb-3">
+            <label>库存数量 <span style="color:red">*</span></label>
+            <input type="number" class="form-control" id="editBookStock">
+            <div class="text-danger small mt-1 d-none" id="tip_editBookStock"></div>
         </div>
         <button class="btn btn-primary modal-btn" onclick="saveEditBook()">保存修改</button>
     </div>
@@ -167,16 +224,19 @@ Copyright (C) 2026 书途视界 All Rights Reserved.
     <div class="modal-box">
         <div class="modal-title">新增图书</div>
         <div class="mb-3">
-            <label>图书名称</label>
+            <label>图书名称 <span style="color:red">*</span></label>
             <input type="text" class="form-control" id="createBookTitle">
+            <div class="text-danger small mt-1 d-none" id="tip_createBookTitle"></div>
         </div>
         <div class="mb-3">
-            <label>作者</label>
+            <label>作者 <span style="color:red">*</span></label>
             <input type="text" class="form-control" id="createBookAuthor">
+            <div class="text-danger small mt-1 d-none" id="tip_createBookAuthor"></div>
         </div>
         <div class="mb-3">
-            <label>ISBN</label>
+            <label>ISBN <span style="color:red">*</span></label>
             <input type="text" class="form-control" id="createBookIsbn">
+            <div class="text-danger small mt-1 d-none" id="tip_createBookIsbn"></div>
         </div>
         <div class="mb-3">
             <label>出版社</label>
@@ -186,15 +246,48 @@ Copyright (C) 2026 书途视界 All Rights Reserved.
             <label>出版日期</label>
             <input type="date" class="form-control" id="createBookPublishDate">
         </div>
+        <!-- 封面地址输入框替换为文件上传控件 -->
         <div class="mb-3">
-            <label>封面地址</label>
-            <input type="url" class="form-control" id="createBookCoverUrl">
+            <label>图书封面 <span style="color:red">*</span></label>
+            <input type="file" class="form-control" id="createBookCoverFile" accept="image/*">
+            <div class="text-danger small mt-1 d-none" id="tip_createBookCoverFile"></div>
+        </div>
+        <!-- 新增库存输入框 -->
+        <div class="mb-3">
+            <label>库存数量 <span style="color:red">*</span></label>
+            <input type="number" class="form-control" id="createBookStock" value="0">
+            <div class="text-danger small mt-1 d-none" id="tip_createBookStock"></div>
         </div>
         <div class="mb-3">
             <label>简介</label>
             <textarea class="form-control" id="createBookSummary" rows="3"></textarea>
         </div>
         <button class="btn btn-primary modal-btn" onclick="saveCreateBook()">保存图书</button>
+    </div>
+</div>
+
+<!--
+@Section : 图书详情弹窗（二级展开表单）
+@Usage   : 展示图书全部完整字段，简表只展示简略信息
+@Notes   : 点击详情按钮弹出，用于查看全量图书数据
+-->
+<div class="modal-overlay hidden" id="bookDetailModal">
+    <div class="modal-box">
+        <div class="modal-title">图书详情</div>
+        <div class="text-center mb-3">
+            <img id="detailCover" src="" style="max-height:200px;max-width:100%;border-radius:8px;">
+        </div>
+        <div class="mb-2"><strong>ID：</strong> <span id="detailId"></span></div>
+        <div class="mb-2"><strong>书名：</strong> <span id="detailTitle"></span></div>
+        <div class="mb-2"><strong>作者：</strong> <span id="detailAuthor"></span></div>
+        <div class="mb-2"><strong>ISBN：</strong> <span id="detailIsbn"></span></div>
+        <div class="mb-2"><strong>出版社：</strong> <span id="detailPublisher"></span></div>
+        <div class="mb-2"><strong>出版日期：</strong> <span id="detailPublishDate"></span></div>
+        <div class="mb-2"><strong>库存：</strong> <span id="detailStock"></span></div>
+        <div class="mb-2"><strong>简介：</strong><br>
+            <span id="detailSummary" style="white-space:pre-wrap"></span>
+        </div>
+        <button class="btn btn-secondary modal-btn" onclick="hideElement('bookDetailModal')">关闭</button>
     </div>
 </div>
 
@@ -208,8 +301,9 @@ Copyright (C) 2026 书途视界 All Rights Reserved.
         <div class="modal-title" id="categoryModalTitle">分类信息</div>
         <input type="hidden" id="categoryId">
         <div class="mb-3">
-            <label>分类名称</label>
+            <label>分类名称 <span style="color:red">*</span></label>
             <input type="text" class="form-control" id="categoryName">
+            <div class="text-danger small mt-1 d-none" id="tip_categoryName"></div>
         </div>
         <button class="btn btn-primary modal-btn" onclick="saveCategory()">保存</button>
     </div>
@@ -247,12 +341,18 @@ Copyright (C) 2026 书途视界 All Rights Reserved.
 -->
 <aside class="sidebar">
     <div>
-        <div class="logo">图书管理系统</div>
+        <div class="logo">
+            <img src="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='%232b2b2b' stroke-width='2'%3E%3Cpath d='M2 3h6a4 4 0 0 1 4 4v14a3 3 0 0 0-3-3H2z'/%3E%3Cpath d='M22 3h-6a4 4 0 0 0-4 4v14a3 3 0 0 1 3-3h7z'/%3E%3C/svg%3E" alt="Logo">
+            书途 BookWay
+        </div>
         <ul class="nav-list">
             <li class="nav-item active" data-target="pending-books">待确认书库</li>
             <li class="nav-item" data-target="official-books">正式书库</li>
             <li class="nav-item" data-target="category-manage">图书分类管理</li>
-            <li class="nav-item" data-target="permission-manage">用户权限管理</li>
+            <li class="nav-item" data-target="device-manage">设备标识管理</li>
+            <li class="nav-item" data-target="search-logs">搜索日志管理</li>
+            <li class="nav-item" data-target="admin-manage">管理员管理</li>
+            <li class="nav-item" data-target="profile-manage">个人信息管理</li>
             <li class="nav-item" data-target="system-setting">系统设置</li>
         </ul>
     </div>
@@ -284,30 +384,43 @@ Copyright (C) 2026 书途视界 All Rights Reserved.
     <div class="content-module active" id="pending-books">
         <div class="content-card">
             <div class="card-title">待确认书库</div>
-            <div class="search-bar">
+            <div class="search-wrapper">
                 <input type="text" class="search-input" id="pendingSearch" placeholder="搜索图书ID/名称/作者/出版社..." oninput="searchBooks('pending')" onchange="searchBooks('pending', true)" onblur="searchBooks('pending', true)">
-                <select class="form-control" id="pendingStatusFilter" onchange="searchBooks('pending', true)" style="max-width: 160px;">
-                    <option value="pending">待审核</option>
-                    <option value="approved">已通过</option>
-                    <option value="rejected">已驳回</option>
-                    <option value="">全部</option>
-                </select>
+            </div>
+            <div class="action-bar">
                 <button class="btn btn-primary" type="button" onclick="openPendingBookModal()">新增待审核</button>
+                <button class="btn btn-info" type="button" onclick="openBatchImportModal()">批量导入</button>
                 <button class="btn btn-success" type="button" onclick="batchReviewPending('approve')">批量通过</button>
-                <button class="btn btn-warning-custom" type="button" onclick="batchReviewPending('reject')">批量驳回</button>
+                <button class="btn btn-secondary" type="button" onclick="batchReviewPending('reject')">批量驳回</button>
                 <button class="btn btn-danger" type="button" onclick="batchDeletePending()">批量删除</button>
             </div>
             <div class="empty-tip mb-3" id="pendingStatsBox">待审核：- / 已通过：- / 已驳回：- / 总计：-</div>
-            <div class="table-responsive">
+            <div class="table-responsive wide-table-container">
                 <table class="table table-hover table-bordered" id="pendingTable">
                     <thead class="table-light">
                         <tr>
-                            <th><input type="checkbox" id="pendingSelectAll" onchange="togglePendingSelectAll(this.checked)"></th><th>图书ID</th><th>图书名称</th><th>作者</th><th>出版社</th><th>状态</th><th>提交时间</th><th>操作</th>
+                            <th><input type="checkbox" id="pendingSelectAll" onchange="togglePendingSelectAll(this.checked)"></th>
+                            <th>封面</th>
+                            <th onclick="sortPending('id')" data-sort-pending="id" class="sortable-th">图书ID <span class="sort-icon">↕</span></th>
+                            <th>图书名称</th>
+                            <th>ISBN</th>
+                            <th>作者</th>
+                            <th>出版社</th>
+                            <th>出版日期</th>
+                            <th>分类</th>
+                            <th>简介</th>
+                            <th>驳回原因</th>
+                            <th class="filterable-th" onclick="showStatusFilterPopup(event)">状态 <span class="filter-icon">▾</span></th>
+                            <th>提交时间</th>
+                            <th>更新时间</th>
+                            <th>操作</th>
                         </tr>
                     </thead>
                     <tbody id="pendingTbody"></tbody>
                 </table>
             </div>
+            <!-- 待审核分页容器 -->
+            <div id="pendingPagination" class="mt-3"></div>
         </div>
     </div>
 
@@ -319,20 +432,36 @@ Copyright (C) 2026 书途视界 All Rights Reserved.
     <div class="content-module" id="official-books">
         <div class="content-card">
             <div class="card-title">正式书库</div>
-            <div class="search-bar">
+            <div class="search-wrapper">
                 <input type="text" class="search-input" id="officialSearch" placeholder="搜索图书ID/名称/作者/出版社..." oninput="searchBooks('official')" onchange="searchBooks('official', true)" onblur="searchBooks('official', true)">
+            </div>
+            <div class="action-bar">
                 <button class="btn btn-primary" type="button" onclick="openCreateBookModal()">新增图书</button>
             </div>
-            <div class="table-responsive">
+            <div class="table-responsive wide-table-container">
                 <table class="table table-hover table-bordered" id="officialTable">
                     <thead class="table-light">
                         <tr>
-                            <th>图书ID</th><th>图书名称</th><th>作者</th><th>出版社</th><th>入库时间</th><th>库存</th><th>操作</th>
+                            <th>封面</th>
+                            <th onclick="sortOfficial('id')" data-sort-official="id" class="sortable-th">图书ID <span class="sort-icon">↕</span></th>
+                            <th>图书名称</th>
+                            <th>ISBN</th>
+                            <th>作者</th>
+                            <th onclick="sortOfficial('publisher')" data-sort-official="publisher" class="sortable-th">出版社 <span class="sort-icon">↕</span></th>
+                            <th>出版日期</th>
+                            <th>分类</th>
+                            <th>库存</th>
+                            <th class="date-filter-th" onclick="showOfficialDateFilterPopup(event)">入库时间 <span class="date-icon"></span></th>
+                            <th>更新时间</th>
+                            <th>简介</th>
+                            <th>操作</th>
                         </tr>
                     </thead>
                     <tbody id="officialTbody"></tbody>
                 </table>
             </div>
+            <!-- 正式书库分页容器 -->
+            <div id="officialPagination" class="mt-3"></div>
         </div>
     </div>
 
@@ -354,34 +483,163 @@ Copyright (C) 2026 书途视界 All Rights Reserved.
                     <thead class="table-light">
                         <tr>
                             <th><input type="checkbox" id="categorySelectAll" onchange="toggleCategorySelectAll(this.checked)"></th>
-                            <th>分类ID</th>
-                            <th>分类名称</th>
-                            <th>创建时间</th>
-                            <th>更新时间</th>
+                            <th onclick="sortCategory('id')" data-sort-category="id" class="sortable-th">分类ID <span class="sort-icon">↕</span></th>
+                            <th onclick="sortCategory('name')" data-sort-category="name" class="sortable-th">分类名称 <span class="sort-icon">↕</span></th>
+                            <th class="date-filter-th" onclick="showCategoryDateFilterPopup(event)">创建时间 <span class="date-icon"></span></th>
+                            <th class="date-filter-th" onclick="showCategoryUpdateDateFilterPopup(event)">更新时间 <span class="date-icon"></span></th>
                             <th>操作</th>
                         </tr>
                     </thead>
                     <tbody id="categoryTbody"></tbody>
                 </table>
             </div>
+            <!-- 分类分页容器 -->
+            <div id="categoryPagination" class="mt-3"></div>
         </div>
     </div>
 
     <!--
-    @Section : 用户权限管理模块
+    @Section : 管理员管理模块
     @Usage   : 展示管理员用户，提供权限编辑功能
     @Notes   : 注册新用户后自动同步列表，支持角色分级
     -->
-    <div class="content-module" id="permission-manage">
+    <div class="content-module" id="admin-manage">
         <div class="content-card">
-            <div class="card-title">用户权限管理</div>
+            <div class="card-title">管理员管理</div>
+            <div style="margin-bottom: 16px;">
+                <button class="btn btn-primary hidden" id="addAdminBtn" onclick="showAddAdminModal()">添加成员</button>
+            </div>
             <div class="table-responsive">
                 <table class="table table-hover table-bordered" id="userTable">
                     <thead class="table-light">
-                        <tr><th>用户ID</th><th>用户名</th><th>角色</th><th>创建时间</th><th>操作</th></tr>
+                        <tr>
+                            <th onclick="sortUser('id')" data-sort-user="id" class="sortable-th">用户ID <span class="sort-icon">↕</span></th>
+                            <th onclick="sortUser('username')" data-sort-user="username" class="sortable-th">用户名 <span class="sort-icon">↕</span></th>
+                            <th onclick="sortUser('role')" data-sort-user="role" class="sortable-th">角色 <span class="sort-icon">↕</span></th>
+                            <th class="date-filter-th" onclick="showUserDateFilterPopup(event)">创建时间 <span class="date-icon"></span></th>
+                            <th>操作</th>
+                        </tr>
                     </thead>
                     <tbody id="userTbody"></tbody>
                 </table>
+            </div>
+            <!-- 用户分页容器 -->
+            <div id="userPagination" class="mt-3"></div>
+        </div>
+    </div>
+
+    <!--
+    @Section : 设备标识管理模块
+    @Usage   : 展示设备列表，支持查看设备详情
+    @Notes   : 对接 /api/v1/admin/devices 相关接口
+    -->
+    <div class="content-module" id="device-manage">
+        <div class="content-card">
+            <div class="card-title">设备标识管理</div>
+            <div class="table-responsive">
+                <table class="table table-hover table-bordered" id="deviceTable">
+                    <thead class="table-light">
+                        <tr>
+                            <th onclick="sortDevice('device_id')" data-sort-device="device_id" class="sortable-th">设备ID <span
+                                    class="sort-icon">↕</span></th>
+                            <th onclick="sortDevice('os_type')" data-sort-device="os_type" class="sortable-th">操作系统 <span
+                                    class="sort-icon">↕</span></th>
+                            <th onclick="sortDevice('browser_type')" data-sort-device="browser_type" class="sortable-th">浏览器类型 <span
+                                    class="sort-icon">↕</span></th>
+                            <th class="date-filter-th" onclick="showDeviceDateFilterPopup(event)">创建时间 <span class="date-icon"></span></th>
+                            <th>操作</th>
+                        </tr>
+                    </thead>
+                    <tbody id="deviceTbody"></tbody>
+                </table>
+            </div>
+            <!-- 设备分页容器 -->
+            <div id="devicePagination" class="mt-3"></div>
+        </div>
+    </div>
+
+    <!--
+    @Section : 搜索日志管理模块
+    @Usage   : 展示搜索日志列表，支持查看详情和统计
+    @Notes   : 对接 /api/v1/admin/search-logs 相关接口
+    -->
+    <div class="content-module" id="search-logs">
+        <div class="content-card">
+            <div class="card-title">搜索日志管理</div>
+            <div class="mb-3">
+                <input type="text" class="form-control" id="searchLogKeyword" placeholder="搜索关键词..." onkeyup="if(event.keyCode===13) renderSearchLogs()">
+            </div>
+            <div class="table-responsive">
+                <table class="table table-hover table-bordered" id="searchLogTable">
+                    <thead class="table-light">
+                        <tr>
+                            <th onclick="sortSearchLog('id')" data-sort-search-log="id" class="sortable-th">日志ID <span class="sort-icon">↕</span></th>
+                            <th>搜索关键词</th>
+                            <th>设备ID</th>
+                            <th onclick="sortSearchLog('is_success')" data-sort-search-log="is_success" class="sortable-th">是否成功 <span class="sort-icon">↕</span></th>
+                            <th>结果类型</th>
+                            <th class="date-filter-th" onclick="showSearchLogDateFilterPopup(event)">搜索时间 <span class="date-icon"></span></th>
+                            <th>操作</th>
+                        </tr>
+                    </thead>
+                    <tbody id="searchLogTbody"></tbody>
+                </table>
+            </div>
+            <!-- 搜索日志分页容器 -->
+            <div id="searchLogPagination" class="mt-3"></div>
+        </div>
+    </div>
+
+    <!--
+    @Section : 个人信息管理模块
+    @Usage   : 管理当前登录管理员的个人信息，支持密码修改和账号注销
+    @Notes   : 仅显示当前登录用户的信息
+    -->
+    <div class="content-module" id="profile-manage">
+        <div class="content-card">
+            <div class="card-title">个人信息管理</div>
+            <div class="profile-container">
+                <div class="profile-section">
+                    <h4>基本信息</h4>
+                    <div class="form-group">
+                        <label>账号</label>
+                        <input type="text" class="form-control" id="profileUsername" readonly>
+                    </div>
+                    <div class="form-group">
+                        <label>昵称</label>
+                        <input type="text" class="form-control" id="profileNickname">
+                    </div>
+                    <div class="form-group">
+                        <label>角色</label>
+                        <input type="text" class="form-control" id="profileRole" readonly>
+                    </div>
+                </div>
+                
+                <div class="profile-section">
+                    <h4>修改密码</h4>
+                    <div class="form-group">
+                        <label>原密码 <span style="color:red">*</span></label>
+                        <input type="password" class="form-control" id="oldPassword" placeholder="请输入原密码">
+                        <div class="text-danger small mt-1 d-none" id="tip_oldPassword"></div>
+                    </div>
+                    <div class="form-group">
+                        <label>新密码 <span style="color:red">*</span></label>
+                        <input type="password" class="form-control" id="newPassword" placeholder="请输入新密码">
+                        <div class="text-danger small mt-1 d-none" id="tip_newPassword"></div>
+                    </div>
+                    <div class="form-group">
+                        <label>确认密码 <span style="color:red">*</span></label>
+                        <input type="password" class="form-control" id="confirmPassword" placeholder="请再次输入新密码">
+                        <div class="text-danger small mt-1 d-none" id="tip_confirmPassword"></div>
+                    </div>
+                    <button class="btn btn-primary mt-3" onclick="changePassword()">修改密码</button>
+                </div>
+                
+                <div class="profile-section danger-section">
+                    <h4>账号安全</h4>
+                    <p class="text-danger">警告：注销账号将永久删除您的账户，此操作不可撤销！</p>
+                    <button class="btn btn-danger mt-3" onclick="confirmDeleteAccount()">注销账号</button>
+                </div>
             </div>
         </div>
     </div>
@@ -416,6 +674,9 @@ Copyright (C) 2026 书途视界 All Rights Reserved.
 @Usage   : 引入Bootstrap JS库，用于组件交互
 @Notes   : 必须在自定义JS之前引入，保证依赖正常
 -->
+<!-- 批量导入Excel库 -->
+<script src="https://cdn.jsdelivr.net/npm/xlsx@0.18.5/dist/xlsx.full.min.js"></script>
+
 <script src="https://cdn.jsdelivr.net/npm/bootstrap@5.3.0/dist/js/bootstrap.bundle.min.js"></script>
 
 <!--
@@ -426,3 +687,216 @@ Copyright (C) 2026 书途视界 All Rights Reserved.
 <script src="./admin.js"></script>
 </body>
 </html>
+
+<!-- 状态筛选弹窗 -->
+<div class="modal-overlay hidden" id="statusFilterModal">
+    <div class="modal-box" style="width: 280px;">
+        <div class="modal-title">状态筛选</div>
+        <div class="mb-3">
+            <label class="form-check">
+                <input type="radio" name="statusFilter" value="" class="form-check-input" checked>
+                <span class="form-check-label">全部</span>
+            </label>
+        </div>
+        <div class="mb-3">
+            <label class="form-check">
+                <input type="radio" name="statusFilter" value="pending" class="form-check-input">
+                <span class="form-check-label">待审核</span>
+            </label>
+        </div>
+        <div class="mb-3">
+            <label class="form-check">
+                <input type="radio" name="statusFilter" value="approved" class="form-check-input">
+                <span class="form-check-label">已通过</span>
+            </label>
+        </div>
+        <div class="mb-3">
+            <label class="form-check">
+                <input type="radio" name="statusFilter" value="rejected" class="form-check-input">
+                <span class="form-check-label">已驳回</span>
+            </label>
+        </div>
+        <button class="btn btn-primary modal-btn" onclick="applyStatusFilter()">确定</button>
+        <button class="btn btn-secondary modal-btn mt-2" onclick="hideElement('statusFilterModal')">取消</button>
+    </div>
+</div>
+
+<!-- 待审核日期筛选弹窗 -->
+<div class="modal-overlay hidden" id="dateFilterModal">
+    <div class="modal-box" style="width: 320px;">
+        <div class="modal-title">日期筛选</div>
+        <div class="mb-3">
+            <label>开始日期</label>
+            <input type="date" class="form-control" id="dateFilterStart">
+        </div>
+        <div class="mb-3">
+            <label>结束日期</label>
+            <input type="date" class="form-control" id="dateFilterEnd">
+        </div>
+        <button class="btn btn-primary modal-btn" onclick="applyDateFilter()">确定</button>
+        <button class="btn btn-secondary modal-btn mt-2" onclick="clearDateFilter()">清除筛选</button>
+        <button class="btn btn-secondary modal-btn mt-2" onclick="hideElement('dateFilterModal')">取消</button>
+    </div>
+</div>
+
+<!-- 正式书库日期筛选弹窗 -->
+<div class="modal-overlay hidden" id="officialDateFilterModal">
+    <div class="modal-box" style="width: 320px;">
+        <div class="modal-title">日期筛选</div>
+        <div class="mb-3">
+            <label>开始日期</label>
+            <input type="date" class="form-control" id="officialDateFilterStart">
+        </div>
+        <div class="mb-3">
+            <label>结束日期</label>
+            <input type="date" class="form-control" id="officialDateFilterEnd">
+        </div>
+        <button class="btn btn-primary modal-btn" onclick="applyOfficialDateFilter()">确定</button>
+        <button class="btn btn-secondary modal-btn mt-2" onclick="clearOfficialDateFilter()">清除筛选</button>
+        <button class="btn btn-secondary modal-btn mt-2" onclick="hideElement('officialDateFilterModal')">取消</button>
+    </div>
+</div>
+
+<!-- 分类管理创建日期筛选弹窗 -->
+<div class="modal-overlay hidden" id="categoryDateFilterModal">
+    <div class="modal-box" style="width: 320px;">
+        <div class="modal-title">创建日期筛选</div>
+        <div class="mb-3">
+            <label>开始日期</label>
+            <input type="date" class="form-control" id="categoryDateFilterStart">
+        </div>
+        <div class="mb-3">
+            <label>结束日期</label>
+            <input type="date" class="form-control" id="categoryDateFilterEnd">
+        </div>
+        <button class="btn btn-primary modal-btn" onclick="applyCategoryDateFilter()">确定</button>
+        <button class="btn btn-secondary modal-btn mt-2" onclick="clearCategoryDateFilter()">清除筛选</button>
+        <button class="btn btn-secondary modal-btn mt-2" onclick="hideElement('categoryDateFilterModal')">取消</button>
+    </div>
+</div>
+
+<!-- 分类管理更新日期筛选弹窗 -->
+<div class="modal-overlay hidden" id="categoryUpdateDateFilterModal">
+    <div class="modal-box" style="width: 320px;">
+        <div class="modal-title">更新日期筛选</div>
+        <div class="mb-3">
+            <label>开始日期</label>
+            <input type="date" class="form-control" id="categoryUpdateDateFilterStart">
+        </div>
+        <div class="mb-3">
+            <label>结束日期</label>
+            <input type="date" class="form-control" id="categoryUpdateDateFilterEnd">
+        </div>
+        <button class="btn btn-primary modal-btn" onclick="applyCategoryUpdateDateFilter()">确定</button>
+        <button class="btn btn-secondary modal-btn mt-2" onclick="clearCategoryUpdateDateFilter()">清除筛选</button>
+        <button class="btn btn-secondary modal-btn mt-2" onclick="hideElement('categoryUpdateDateFilterModal')">取消</button>
+    </div>
+</div>
+
+<!-- 用户权限管理日期筛选弹窗 -->
+<div class="modal-overlay hidden" id="userDateFilterModal">
+    <div class="modal-box" style="width: 320px;">
+        <div class="modal-title">日期筛选</div>
+        <div class="mb-3">
+            <label>开始日期</label>
+            <input type="date" class="form-control" id="userDateFilterStart">
+        </div>
+        <div class="mb-3">
+            <label>结束日期</label>
+            <input type="date" class="form-control" id="userDateFilterEnd">
+        </div>
+        <button class="btn btn-primary modal-btn" onclick="applyUserDateFilter()">确定</button>
+        <button class="btn btn-secondary modal-btn mt-2" onclick="clearUserDateFilter()">清除筛选</button>
+        <button class="btn btn-secondary modal-btn mt-2" onclick="hideElement('userDateFilterModal')">取消</button>
+    </div>
+</div>
+
+<!-- 设备管理日期筛选弹窗 -->
+<div class="modal-overlay hidden" id="deviceDateFilterModal">
+    <div class="modal-box" style="width: 320px;">
+        <div class="modal-title">日期筛选</div>
+        <div class="mb-3">
+            <label>开始日期</label>
+            <input type="date" class="form-control" id="deviceDateFilterStart">
+        </div>
+        <div class="mb-3">
+            <label>结束日期</label>
+            <input type="date" class="form-control" id="deviceDateFilterEnd">
+        </div>
+        <button class="btn btn-primary modal-btn" onclick="applyDeviceDateFilter()">确定</button>
+        <button class="btn btn-secondary modal-btn mt-2" onclick="clearDeviceDateFilter()">清除筛选</button>
+        <button class="btn btn-secondary modal-btn mt-2" onclick="hideElement('deviceDateFilterModal')">取消</button>
+    </div>
+</div>
+
+<!-- 搜索日志日期筛选弹窗 -->
+<div class="modal-overlay hidden" id="searchLogDateFilterModal">
+    <div class="modal-box" style="width: 320px;">
+        <div class="modal-title">日期筛选</div>
+        <div class="mb-3">
+            <label>开始日期</label>
+            <input type="date" class="form-control" id="searchLogDateFilterStart">
+        </div>
+        <div class="mb-3">
+            <label>结束日期</label>
+            <input type="date" class="form-control" id="searchLogDateFilterEnd">
+        </div>
+        <button class="btn btn-primary modal-btn" onclick="applySearchLogDateFilter()">确定</button>
+        <button class="btn btn-secondary modal-btn mt-2" onclick="clearSearchLogDateFilter()">清除筛选</button>
+        <button class="btn btn-secondary modal-btn mt-2" onclick="hideElement('searchLogDateFilterModal')">取消</button>
+    </div>
+</div>
+
+<!-- 批量导入模态框 -->
+<div class="modal fade" id="batchImportModal" tabindex="-1" aria-labelledby="batchImportModalLabel" aria-hidden="true">
+    <div class="modal-dialog modal-lg">
+        <div class="modal-content">
+            <div class="modal-header">
+                <h5 class="modal-title" id="batchImportModalLabel">批量导入待审核书籍</h5>
+                <button type="button" class="btn-close" data-bs-dismiss="modal" aria-label="Close"></button>
+            </div>
+            <div class="modal-body">
+                <!-- 上传区域 -->
+                <div class="mb-4">
+                    <label class="form-label">选择Excel文件</label>
+                    <input type="file" class="form-control" id="importFile" accept=".xlsx,.xls" onchange="handleFileUpload()">
+                    <div class="small text-muted mt-1">支持 .xlsx 和 .xls 格式，Excel表头需包含：图书名称、作者、出版社、ISBN、简介</div>
+                </div>
+
+                <!-- 预览区域 -->
+                <div class="mb-4" id="previewContainer" style="display: none;">
+                    <h6>数据预览（共 <span id="previewCount">0</span> 条）</h6>
+                    <div class="table-responsive max-h-400 overflow-auto">
+                        <table class="table table-sm table-hover">
+                            <thead>
+                                <tr>
+                                    <th>序号</th>
+                                    <th>图书名称</th>
+                                    <th>作者</th>
+                                    <th>出版社</th>
+                                    <th>ISBN</th>
+                                    <th>简介</th>
+                                    <th>状态</th>
+                                </tr>
+                            </thead>
+                            <tbody id="previewTableBody"></tbody>
+                        </table>
+                    </div>
+                </div>
+
+                <!-- JSON预览 -->
+                <div class="mb-4" id="jsonPreviewContainer" style="display: none;">
+                    <h6>JSON数据预览</h6>
+                    <pre class="bg-light p-3 rounded overflow-auto max-h-300" id="jsonPreview"></pre>
+                </div>
+
+                <!-- 错误提示 -->
+                <div class="alert alert-danger d-none" id="importError"></div>
+            </div>
+            <div class="modal-footer">
+                <button type="button" class="btn btn-secondary" data-bs-dismiss="modal">取消</button>
+                <button type="button" class="btn btn-primary" id="submitImportBtn" disabled onclick="submitBatchImport()">确认导入</button>
+            </div>
+        </div>
+    </div>
+</div>

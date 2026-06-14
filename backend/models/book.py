@@ -62,7 +62,7 @@ class Book(BaseModel):
         return cls(
             title=pending.title,
             author=pending.author,
-            isbn=pending.isbn or None,
+            isbn=pending.isbn,
             publisher=pending.publisher,
             publish_date=pending.publish_date,
             cover_url=pending.cover_url,

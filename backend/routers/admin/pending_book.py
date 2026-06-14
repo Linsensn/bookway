@@ -8,15 +8,18 @@ Copyright (C) 2026 书途视界 All Rights Reserved.
 @Desc    : 后台管理端待审核书籍相关接口，包含待审核书籍的审批和驳回操作。
 """
 
+import os
+import shutil
+from uuid import uuid4
 from typing import Optional, List
-from fastapi import APIRouter, Depends, Body
+from fastapi import APIRouter, Depends, Body, Form, File, UploadFile
 from sqlalchemy.orm import Session
 
 from crud import crud_pending_book, crud_book
 from models.pending_book import PendingBookStatus
 from schemas.pending_book import (
     PendingBookCreateRequest, PendingBookBatchDeleteRequest, 
-    PendingBookBatchReviewRequest, BatchReviewResponse,
+    PendingBookBatchReviewRequest, BatchReviewResponse, 
     PendingBookUpdateRequest, PendingBookReviewRequest, 
     PendingBookResponse, PendingStatsResponse, ReviewResponse
 )
@@ -206,7 +209,8 @@ async def get_pending_book(
             dependencies=[Depends(get_current_admin)])
 async def update_pending_book(
     pending_id: int,
-    update_data: PendingBookUpdateRequest,
+    data: str = Form(...),
+    cover_file: UploadFile = File(None),
     db: Session = Depends(get_db),
 ):
     """
@@ -227,6 +231,19 @@ async def update_pending_book(
     pending = crud_pending_book.get_pending_book_by_id(db, pending_id)
     if not pending:
         raise CustomAPIException(code=ErrorCode.PENDING_BOOK_NOT_EXISTS)
+    
+    # 反序列化
+    update_data = PendingBookUpdateRequest.model_validate_json(data)
+    
+    # 保存文件
+    if cover_file:
+        os.makedirs("uploads/pending_books/covers", exist_ok=True)
+        ext = cover_file.filename.split(".")[-1]
+        file_name = f"{uuid4().hex}.{ext}"
+        file_path = f"uploads/pending_books/covers/{file_name}"
+        with open(file_path, "wb") as buffer:
+            shutil.copyfileobj(cover_file.file, buffer)
+        update_data.cover_url = f"/{file_path}"
     
     updated_pending = crud_pending_book.update_pending_book(db, pending, update_data)
     return success(data=PendingBookResponse.model_validate(updated_pending).model_dump(), message="更新成功")
@@ -314,7 +331,8 @@ async def delete_pending_book(
              response_model=ResponseModel[PendingBookResponse],
              dependencies=[Depends(get_current_admin)])
 async def add_pending_book(
-    create_data: PendingBookCreateRequest,
+    data: str = Form(...),
+    cover_file: UploadFile = File(None),
     db: Session = Depends(get_db),
 ):
     """
@@ -331,6 +349,19 @@ async def add_pending_book(
         CustomAPIException: 当数据库操作异常时抛出
     """
     
+    # 反序列化
+    create_data = PendingBookCreateRequest.model_validate_json(data)
+    
+    # 保存文件
+    if cover_file:
+        os.makedirs("uploads/pending_books/covers", exist_ok=True)
+        ext = cover_file.filename.split(".")[-1]
+        file_name = f"{uuid4().hex}.{ext}"
+        file_path = f"uploads/pending_books/covers/{file_name}"
+        with open(file_path, "wb") as buffer:
+            shutil.copyfileobj(cover_file.file, buffer)
+        create_data.cover_url = f"/{file_path}"
+        
     new_pending = crud_pending_book.create_pending_book(db, create_data)
     return success(data=PendingBookResponse.model_validate(new_pending).model_dump(), message="添加成功")
 
