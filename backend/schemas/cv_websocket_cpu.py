@@ -43,11 +43,9 @@ class WSYoloDoneEvent(WSBaseEvent):
     data: List[WSYoloBox] = Field(default_factory=list, description="YOLO边框数据")
 
 class WSProcessingData(BaseModel):
+    matched_book_id: Optional[int] = Field(None, description="匹配到的正式书籍ID，未找到或在Pending库中则为None")
     title: str
     author: str
-    cover_url: str
-    recommendation: str
-    recommendation_status: str = Field("idle", description="推荐状态：idle / generating / ready / disabled / error")
     ocr_confidence: float
     search_level: str = SearchLevelEnum.PRIMARY.value
     title_similarity: float = Field(0.0, description="识别文本与检索结果的字符相似度")

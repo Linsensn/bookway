@@ -30,7 +30,7 @@ from utils.deps import get_db, get_current_admin
 
 router = APIRouter(tags=["待审核书籍管理"])
 
-@router.get("/pending-books", 
+@router.get("/pending-books/list", 
             summary="获取待审核书籍列表",
             response_model=ResponseModel[PageResult[PendingBookResponse]],
             dependencies=[Depends(get_current_admin)])

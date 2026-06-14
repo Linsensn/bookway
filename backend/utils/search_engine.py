@@ -127,7 +127,14 @@ class SearchEngine:
 
             clean_title = llm_data.get("title", ocr_text)
             
-            # 直接在待确认隔离区 (PendingBook) 中查找清洗后的书名
+            # LLM 清洗后，先回到正式 Book 库查一次
+            exist_in_book = self.db.query(Book).filter(Book.title == clean_title).first()
+            if exist_in_book:
+                logger.info(f"[SearchEngine] LLM 纠错结果已存在于正式库: '{ocr_text}' -> '{clean_title}'")
+                # 因为大模型成功还原了正确的书名，我们赋一个中等偏上的置信度
+                return self._to_result(exist_in_book, 0.85, SearchLevelEnum.LLM.value)
+
+            # 正式库没查到，此时才去查待确认隔离区 (PendingBook)
             pending = self.db.query(PendingBook).filter(
                 PendingBook.title == clean_title,
                 PendingBook.status == PendingBookStatus.PENDING
@@ -158,6 +165,7 @@ class SearchEngine:
                     pending.status = PendingBookStatus.APPROVED
                     is_pending_flag = False 
             else:
+                # 三级检索都在正式库没查到，且 pending 也没有，才新建
                 logger.info(f"[SearchEngine] 捕获新生错漏书籍，落入待确认库: {clean_title}")
                 new_pending = PendingBook(
                     title=clean_title,
@@ -173,9 +181,9 @@ class SearchEngine:
             self.db.commit()
 
             return SearchEngineResult(
+                matched_book_id=None, # Pending状态无正式Book ID
                 title=clean_title,
                 author=llm_data.get("author", "未知"),
-                recommendation="", # LLM 生成的推荐语已剥离，保持空字符串
                 confidence=0.45,
                 search_level=SearchLevelEnum.LLM.value,
                 is_pending=is_pending_flag
@@ -194,11 +202,9 @@ class SearchEngine:
 
     def _to_result(self, book: Book, confidence: float, level: str) -> SearchEngineResult:
         return SearchEngineResult(
+            matched_book_id=None,
             title=book.title,
             author=book.author,
-            isbn=book.isbn or "",
-            cover_url=book.cover_url or "",
-            recommendation="", 
             confidence=confidence,
             search_level=level,
             is_pending=False
@@ -206,6 +212,7 @@ class SearchEngine:
 
     def _build_empty_result(self) -> SearchEngineResult:
         return SearchEngineResult(
+            matched_book_id=None,
             title="未知书籍",
             confidence=0.0,
             search_level=SearchLevelEnum.PRIMARY.value
