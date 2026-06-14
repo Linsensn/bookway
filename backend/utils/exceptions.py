@@ -73,7 +73,7 @@ class ErrorCode(int, Enum):
         CATEGORY_HAS_BOOKS (int): 20302, 该分类下存在书籍或待审核记录，禁止删除。
         CATEGORY_NOT_FOUND (int): 20303, 分类不存在。
 
-        SEARCH_LOG_NOT_FOUND (int): 20401, 搜索日志详情不存在。
+        SEARCH_LOG_NOT_FOUND (int): 20401, 搜索日志不存在。
 
         LLM_RECOMMEND_BUSY (int): 30001, 大模型个性化推荐服务资源繁忙。
         LLM_VALIDATION_FAILED (int): 30002, 大模型语义校验熔断失效。

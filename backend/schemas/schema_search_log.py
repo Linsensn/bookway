@@ -12,6 +12,27 @@ from pydantic import BaseModel, Field
 from typing import Optional, List, Any, Dict
 from datetime import datetime
 
+class SearchLogCreateRequest(BaseModel):
+    """
+    创建搜索日志的请求体验证
+    """
+    device_id: str = Field(..., max_length=64, description="设备ID (必须与 Header 保持一致)")
+    search_keyword: Optional[str] = Field(default=None, max_length=255, description="搜索关键词(目标书名)")
+    
+    snapshot: Optional[str] = Field(default=None, description="带有识别框的当前摄像头画面截图的 Base64 数据")
+    os_type: Optional[str] = Field(default=None, max_length=50, description="操作系统")
+    browser_type: Optional[str] = Field(default=None, max_length=50, description="浏览器环境")
+    
+    is_success: bool = Field(default=False, description="是否成功完成本次任务")
+    target_found: bool = Field(default=False, description="是否命中了用户设定的目标搜寻书籍")
+    total_books: int = Field(default=0, description="检测到的图书总数")
+    
+    error_code: Optional[str] = Field(default=None, max_length=20, description="错误码")
+    error_message: Optional[str] = Field(default=None, description="错误信息")
+    process_time_ms: Optional[int] = Field(default=None, description="处理耗时(ms)")
+    
+    recognized_books: Optional[List[Dict[str, Any]]] = Field(default=None, description="当前画面中识别出的所有书籍数组")
+
 class SearchLogResponse(BaseModel):
     """
     搜索日志记录的响应序列化结构
